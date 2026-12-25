@@ -251,7 +251,7 @@ def test_mouse(window, books):
     t = scanned(window, books, rows=36, cols=150)
 
     def place(text):
-        for y, line in enumerate(t.text().split("\n")):
+        for y, line in enumerate(t.picture().split("\n")):
             if text in line:
                 return line.index(text), y
         raise AssertionError(text + "\n" + t.text())

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -27,8 +28,9 @@ public:
     std::pair<int, int> size() const;       // columns, rows
     void write(std::string_view text);
 
-    // The next event. Event::Type::closed means that the window is being closed: save everything and leave.
-    Event read();
+    // The next event, or nothing after so many milliseconds; -1: wait for ever.
+    // Event::Type::closed means that the window is being closed: save everything and leave.
+    std::optional<Event> read(int timeout = -1);
     // Is there an event already? The picture is drawn once after a series of keys.
     bool waiting();
 

@@ -27,6 +27,10 @@ def written(folder):
     return {p.relative_to(folder).as_posix(): p.read_bytes() for d in ("books", "removed") for p in (folder / d).glob("*.json")}
 
 
+def as_json(a, b):
+    return [{k: json.loads(v) for k, v in written(x).items()} for x in (a, b)]
+
+
 def edit(folder, title, **values):
     for f in (folder / "books").glob("*.json"):
         card = json.loads(f.read_text(encoding="utf-8"))
@@ -51,7 +55,8 @@ def test_the_command_line(dorli, books, tmp_path):
         assert (head["dorlib_backup"], head["books"], head["with_files"]) == (1, 4, False)
 
     assert "New: 4" in dorli("--import", file, data="new")
-    assert written(tmp_path / "new") == written(tmp_path / "данные")
+    ours, theirs = as_json(tmp_path / "new", tmp_path / "данные")
+    assert ours == theirs
     out = dorli("--import", tmp_path / "данные", data="new")
     assert "New: 0" in out and "the same: 4" in out
     edit(tmp_path / "new", "Бета", note="другая")

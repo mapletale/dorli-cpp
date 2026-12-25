@@ -26,7 +26,7 @@ const char* kind_name(Kind kind);       // as Dornix Library writes it: "p", "h"
 
 struct Block {
     Kind kind;
-    std::string text;
+    std::string text;                   // empty in breaks, and where there was only a place that links lead to
 };
 
 struct Chapter {

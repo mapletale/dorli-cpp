@@ -33,7 +33,7 @@ void check(const dorli::Book& book) {
             const auto& b = ch.blocks[i];
             any = true;
             require(dorli::valid_utf8(b.text) == b.text, "a paragraph is UTF-8");
-            require(is_break(b) == b.text.empty(), "only breaks are empty");
+            require(!is_break(b) || b.text.empty(), "a break has no text");
             require(!is_break(b) || (i > 0 && i + 1 < ch.blocks.size()), "no break at the edge of a chapter");
         }
     }

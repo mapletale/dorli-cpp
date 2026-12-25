@@ -38,26 +38,63 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - uses: actions/checkout@v4
+        with:
+          repository: mapletale/dornix-library
+          ref: e525a59fc6b46d6b2f2862cca6eefb20ce0c5ef5
+          path: reference
+      - uses: actions/cache@v4
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ matrix.os }}-${{ matrix.triplet }}-${{ matrix.cxx }}-${{ hashFiles('vcpkg.json') }}
       - name: vcpkg
         run: |
-          root="${VCPKG_INSTALLATION_ROOT:-}"
-          if [ -z "$root" ] || [ ! -d "$root" ]; then
-            root="$RUNNER_TEMP/vcpkg"
-            git clone -q https://github.com/microsoft/vcpkg "$root"
+          # exactly the commit that vcpkg.json names, so all the systems have the same versions of the libraries
+          commit=$(python -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+          root="$RUNNER_TEMP/vcpkg"
+          git init -q "$root"
+          git -C "$root" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$commit"
+          git -C "$root" checkout -q FETCH_HEAD
+          if [ "$RUNNER_OS" = Windows ]; then
+            cmd //c "$(cygpath -w "$root/bootstrap-vcpkg.bat")" -disableMetrics
+          else
             "$root/bootstrap-vcpkg.sh" -disableMetrics
           fi
-          echo "commit: $(git -C "$root" rev-parse HEAD)"
+          mkdir -p vcpkg-cache
           echo "VCPKG=${root//\\//}" >> "$GITHUB_ENV"
+          echo "VCPKG_ROOT=${root//\\//}" >> "$GITHUB_ENV"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$(python -c "import os; print(os.path.abspath('vcpkg-cache'))")" >> "$GITHUB_ENV"
       - name: Configure
         run: |
           [ -n "$CC" ] || unset CC CXX
           cmake -B build -DCMAKE_BUILD_TYPE=$TYPE -DDORLI_WERROR=ON -DDORLI_SANITIZE="${{ matrix.sanitize }}" \
+            -DDORLI_FUZZ=${{ matrix.sanitize && 'ON' || 'OFF' }} \
             -DCMAKE_TOOLCHAIN_FILE="$VCPKG/scripts/buildsystems/vcpkg.cmake" \
             ${{ matrix.triplet && format('-DVCPKG_TARGET_TRIPLET={0}', matrix.triplet) || '' }}
       - name: Build
         run: cmake --build build --config $TYPE --parallel
       - name: Unit tests
         run: ctest --test-dir build -C $TYPE --output-on-failure
+      - name: Comparison with Dornix Library
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          DUMP=build/book_dump
+          if [ "$RUNNER_OS" = Windows ]; then DUMP=build/$TYPE/book_dump.exe; fi
+          python tests/compare/compare.py --reference reference --dump "$DUMP" --count 4000
+      - name: Fuzzing
+        if: matrix.sanitize
+        run: |
+          python tests/fuzz/seeds.py build/seeds
+          mkdir -p build/found
+          build/fuzz_books -max_total_time=90 -timeout=20 -rss_limit_mb=3000 -max_len=20000 \
+            -artifact_prefix=build/crash- build/found build/seeds
+      - uses: actions/upload-artifact@v4
+        if: failure() && matrix.sanitize
+        with:
+          name: fuzzer
+          path: build/crash-*
+          if-no-files-found: ignore
       - name: Terminal tests
         run: |
           python -m pip install -q -r tests/terminal/requirements.txt

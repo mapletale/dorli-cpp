@@ -3,7 +3,7 @@
   "name": "dorli-cpp",
   "version-string": "0.1.0-dev",
   "license": "MIT",
-  "dependencies": ["utf8proc"],
+  "dependencies": ["nlohmann-json", "utf8proc"],
   "features": {
     "tests": {
       "description": "Unit tests",

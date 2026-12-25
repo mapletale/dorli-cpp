@@ -13,6 +13,12 @@ namespace dorli {
 
 namespace {
 
+using Clock = std::chrono::steady_clock;
+
+int passed(Clock::time_point since) {
+    return static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since).count());
+}
+
 HANDLE close_event = nullptr;       // the window is being closed
 HANDLE done_event = nullptr;        // everything is saved
 
@@ -31,6 +37,7 @@ struct Terminal::Impl {
     HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD in_mode = 0, out_mode = 0;
     ConsoleDecoder decoder;
+    Clock::time_point last = Clock::now();      // when keys came
     std::vector<Event> others;          // mouse events, in the order in which they came
     DWORD buttons = 0;
     bool closed = false, resized = false;
@@ -61,7 +68,11 @@ struct Terminal::Impl {
             // The console writes a large paste in pieces: the next one is a moment away.
             if (keys.size() > 16) Sleep(10);
         }
-        if (keys.empty()) return false;
+        // A released key is no news: it must not put off the end of the waiting for a sequence.
+        if (std::none_of(keys.begin(), keys.end(), [](const ConsoleKey& k) { return k.down || k.code == 0x12; })) {
+            return false;
+        }
+        last = Clock::now();
         decoder.feed(keys);
         return true;
     }
@@ -161,24 +172,20 @@ void Terminal::write(std::string_view text) {
     }
 }
 
-Event Terminal::read() {
+std::optional<Event> Terminal::read(int timeout) {
+    const auto start = Clock::now();
     while (true) {
-        if (auto e = impl_->ready()) return *e;
+        if (auto e = impl_->ready()) return e;
         const int patience = impl_->decoder.patience();
-        // Records that give no event (a released key) must not put off the end of the waiting.
-        const auto start = std::chrono::steady_clock::now();
-        int left = patience;
-        while (!impl_->wait(left)) {
-            if (!impl_->others.empty() || impl_->resized) break;
-            if (patience < 0) continue;
-            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
-                                                                                  start).count();
-            left = patience - static_cast<int>(ms);
-            if (left <= 0) {
-                impl_->decoder.idle(patience);
-                break;
-            }
+        const int quiet = passed(impl_->last), waited = passed(start);
+        if (patience >= 0 && quiet >= patience) {
+            impl_->decoder.idle(quiet);
+            continue;
         }
+        if (timeout >= 0 && waited >= timeout) return std::nullopt;
+        int pause = patience >= 0 ? patience - quiet : -1;
+        if (timeout >= 0 && (pause < 0 || timeout - waited < pause)) pause = timeout - waited;
+        impl_->wait(pause);
     }
 }
 

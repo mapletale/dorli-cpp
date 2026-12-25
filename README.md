@@ -14,6 +14,11 @@ dorli-cpp --input-test text.txt
 ```
 
 The window shows every key as the program understands it. F2 saves the text into the file, Esc leaves.
+Until it is saved, the text is also kept as a draft: if the terminal is closed or the program is killed, the next start
+with the same file offers it back.
+
+The data is in `~/.local/share/dorlib-cpp` on Linux and macOS and in `%APPDATA%\dorlib-cpp\library` on Windows, or in
+the folder named by `DORLI_DATA`. It is apart from the data of Dornix Library.
 
 ## Building
 
@@ -28,7 +33,7 @@ cmake --build build --config Release
 On Debian and Ubuntu it can be built without vcpkg:
 
 ```sh
-sudo apt install cmake ninja-build g++ pkg-config libutf8proc-dev catch2
+sudo apt install cmake ninja-build g++ pkg-config libutf8proc-dev nlohmann-json3-dev catch2
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```

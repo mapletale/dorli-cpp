@@ -28,6 +28,12 @@ extern "C" void on_signal(int number) {
     errno = saved;
 }
 
+using Clock = std::chrono::steady_clock;
+
+int passed(Clock::time_point since) {
+    return static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - since).count());
+}
+
 constexpr std::array<int, 4> caught = {SIGWINCH, SIGHUP, SIGTERM, SIGINT};
 
 }  // namespace
@@ -36,6 +42,7 @@ struct Terminal::Impl {
     termios before{};
     std::array<struct sigaction, caught.size()> old_actions{};
     InputDecoder decoder;
+    Clock::time_point last = Clock::now();      // when bytes came
     bool closed = false;
     bool resized = false;
 
@@ -64,6 +71,7 @@ struct Terminal::Impl {
             std::array<char, 65536> data;
             const ssize_t got = ::read(STDIN_FILENO, data.data(), data.size());
             if (got > 0) {
+                last = Clock::now();
                 decoder.feed({data.data(), static_cast<std::size_t>(got)});
             } else if (got == 0 || (errno != EINTR && errno != EAGAIN)) {
                 closed = true;
@@ -139,18 +147,20 @@ void Terminal::write(std::string_view text) {
     }
 }
 
-Event Terminal::read() {
-    using clock = std::chrono::steady_clock;
-    auto last = clock::now();
+std::optional<Event> Terminal::read(int timeout) {
+    const auto start = Clock::now();
     while (true) {
-        if (auto e = impl_->ready()) return *e;
+        if (auto e = impl_->ready()) return e;
         const int patience = impl_->decoder.patience();
-        if (impl_->wait(patience)) {
-            last = clock::now();
-        } else if (patience >= 0) {
-            const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - last).count();
-            impl_->decoder.idle(std::max(patience, static_cast<int>(ms)));
+        const int quiet = passed(impl_->last), waited = passed(start);
+        if (patience >= 0 && quiet >= patience) {
+            impl_->decoder.idle(quiet);
+            continue;
         }
+        if (timeout >= 0 && waited >= timeout) return std::nullopt;
+        int pause = patience >= 0 ? patience - quiet : -1;
+        if (timeout >= 0 && (pause < 0 || timeout - waited < pause)) pause = timeout - waited;
+        impl_->wait(pause);
     }
 }
 

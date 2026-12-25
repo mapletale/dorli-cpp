@@ -1,0 +1,100 @@
+{
+ "format": 1,
+ "id": "16eac36030f8263f16b3938eb49b3f29",
+ "added": "2026-12-25T14:04:50Z",
+ "opened": "",
+ "meta": {
+  "title": "Повести",
+  "authors": [
+   "Александр Пушкин"
+  ],
+  "series": "Повести Белкина",
+  "number": "2",
+  "year": "1978",
+  "lang": "ru",
+  "publisher": "Наука",
+  "isbn": "5-02-000000-1",
+  "genres": [
+   "Classic prose"
+  ],
+  "annotation": "Об этой книге.\nЕщё строка.",
+  "sort": [
+   "Пушкин Александр"
+  ]
+ },
+ "edits": {
+  "year": "1830"
+ },
+ "status": "new",
+ "rating": 4,
+ "tags": [
+  "школа"
+ ],
+ "note": "Моя заметка\\ \"x\"",
+ "files": [
+  {
+   "sha256": "16eac36030f8263f16b3938eb49b3f293c97184ff338a675c261e86387f2dc9e",
+   "size": 910,
+   "type": "fb2",
+   "drm": false,
+   "locations": [
+    {
+     "path": "/tmp/refbooks/Повести.fb2",
+     "member": "",
+     "size": 910,
+     "mtime": 1798207490828613093
+    }
+   ]
+  }
+ ],
+ "position": {
+  "chapter": 0,
+  "block": 0,
+  "start": 0,
+  "percent": 12.5
+ },
+ "bookmarks": [
+  {
+   "id": "fe64e4a8734c48f8",
+   "created": "2026-12-25T14:04:50Z",
+   "changed": "2026-12-25T14:04:50Z",
+   "chapter": "Глава 1",
+   "percent": 31.8,
+   "name": "Закладка",
+   "place": {
+    "chapter": 0,
+    "block": 0,
+    "start": 0,
+    "parser": 3,
+    "end": 15,
+    "exact": "Короткий текст.",
+    "prefix": "",
+    "suffix": ""
+   }
+  }
+ ],
+ "highlights": [
+  {
+   "id": "f95ca9bc10a042fe",
+   "created": "2026-12-25T14:04:50Z",
+   "changed": "2026-12-25T14:04:50Z",
+   "chapter": "Глава 1",
+   "percent": 31.8,
+   "color": "green",
+   "comment": "Комментарий «ёлочки» 🙂 й\nвторая строка",
+   "parts": [
+    {
+     "chapter": 0,
+     "block": 0,
+     "start": 0,
+     "parser": 3,
+     "end": 5,
+     "exact": "Корот",
+     "prefix": "",
+     "suffix": "кий текст."
+    }
+   ]
+  }
+ ],
+ "corrections": []
+}

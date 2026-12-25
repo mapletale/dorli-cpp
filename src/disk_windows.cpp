@@ -81,6 +81,27 @@ void Disk::replace(const Path& from, const Path& to) {
 
 void Disk::sync_dir(const Path&) {}         // MOVEFILE_WRITE_THROUGH has done it
 
+void Disk::flush() {}                       // only an administrator may flush a whole volume
+
+FileStamp file_stamp(const Path& path) {
+    // Asked from the open file: the folder can have older facts. A file in a cloud is not brought from there for it.
+    const std::wstring name = native(path);
+    const HANDLE file = CreateFileW(name.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                    nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (file == INVALID_HANDLE_VALUE) fail(path, GetLastError());
+    BY_HANDLE_FILE_INFORMATION info{};
+    const bool known = GetFileInformationByHandle(file, &info) != 0;
+    const DWORD error = GetLastError();
+    const bool on_disk = GetFileType(file) == FILE_TYPE_DISK;
+    CloseHandle(file);
+    if (!known) fail(path, error);
+    const auto whole = [](DWORD high, DWORD low) { return static_cast<std::int64_t>(std::uint64_t{high} << 32 | low); };
+    // 100 nanoseconds since 1601
+    const std::int64_t time = whole(info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime);
+    return {whole(info.nFileSizeHigh, info.nFileSizeLow), (time - 116'444'736'000'000'000) * 100,
+            on_disk && !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)};
+}
+
 std::string read_file(const Path& path) {
     const File file(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, OPEN_EXISTING);
     std::string out;

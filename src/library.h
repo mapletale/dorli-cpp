@@ -1,0 +1,119 @@
+// The library: the cards of all the books and an index of them for the list, the search and the scans.
+//
+//     <data>/index.sqlite     built from the cards; it can be deleted at any time and is made again
+//
+// A book is recognized by the SHA-256 of its contents, never by its path. The files of books are only read.
+#pragma once
+
+#include <chrono>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "bookinfo.h"
+#include "cards.h"
+#include "search.h"
+#include "sqlite.h"
+
+namespace dorli {
+
+// Where a book lies: a file, or a member of a ZIP archive.
+struct Location {
+    std::string path;
+    std::string member;         // empty if the file itself is the book
+    std::int64_t size = 0, time = 0;        // of the file, see FileStamp
+    bool same_place(const Location& other) const { return path == other.path && member == other.member; }
+};
+Json to_json(const Location& location);
+Location location_of(const Json& data);
+
+// A field of a card: what the user has written, or else what the file says.
+Json card_value(const Json& card, const std::string& field);
+std::string card_text(const Json& card, const std::string& field);
+std::vector<std::string> card_list(const Json& card, const std::string& field);
+void set_card_value(Json& card, const std::string& field, const Json& value);
+
+struct Folder {
+    std::string path;
+    bool texts = true;          // take TXT, HTML and MD too
+};
+
+class Library {
+public:
+    // Told now and then during long work.
+    using Progress = std::function<void(std::size_t done, std::size_t total)>;
+
+    // Throws LibraryError and DiskError.
+    Library(Disk& disk, Path root, const Progress& progress = {});
+    ~Library();
+    Library(const Library&) = delete;
+    Library& operator=(const Library&) = delete;
+
+    Disk& disk() { return disk_; }
+    Cards& cards() { return cards_; }
+    // Names of card files that cannot be read. They are left as they are.
+    const std::vector<std::string>& broken() const { return broken_; }
+
+    // ---------------------------------------------------------- the list
+    // The addresses of the rows stay valid until the book is removed.
+    const std::map<std::string, Row>& rows() const { return rows_; }
+    std::vector<const Row*> find(std::string_view query, Order order = Order::author, bool reverse = false) const;
+
+    // ---------------------------------------------------------- folders to scan
+    std::vector<Folder> folders() const;
+    void set_folder(const Folder& folder);
+    void drop_folder(const std::string& path);
+
+    // ---------------------------------------------------------- books
+    enum class Added { fresh, known, restored };
+    struct AddResult {
+        std::string id;
+        Added how;
+    };
+    // A new book, or a new place of a known one, or a removed one that comes back with its card. In a hurry the card
+    // of a new book is not brought to the medium at once: it can be made again. Call commit() in the end.
+    AddResult add(const BookInfo& info, const std::string& sha, std::int64_t size, const Location& location, bool hurry = false);
+
+    std::optional<Json> get(const std::string& id) const;
+    // Reads the card again, lets change() edit it, and saves it; not if change() returns false. Returns the card.
+    // Throws LibraryError if it cannot be read, DiskError if it cannot be written.
+    Json update(const std::string& id, const std::function<bool(Json&)>& change, bool hurry = false);
+    // The file has new contents: the card and the notes move over to them.
+    void replace_contents(const std::string& id, const std::string& old_sha, const BookInfo& info, const std::string& sha,
+                          std::int64_t size, const Location& location);
+    // The card is kept aside; the file of the book is not touched.
+    void remove(const std::string& id);
+    // False if there is no such removed card, or its book is in the library again.
+    bool restore(const std::string& id);
+
+    std::string find_sha(const std::string& sha);       // the id of the book, or an empty string
+    // The books of which no file is left; all the others have one.
+    void set_missing(const std::vector<std::string>& ids);
+
+    // ---------------------------------------------------------- the index, for scans
+    Database& index() { return *index_; }
+    void commit();
+    void tick();                // long work calls it after every book: commit() now and then
+
+private:
+    void open_index();
+    void drop_index();
+    void sync(const Progress& progress);
+    void load();
+    void unindex(const std::string& id);
+    void put_index(const Json& card, std::optional<bool> missing = std::nullopt);
+    void save(Card& card, bool hurry, std::optional<bool> missing = std::nullopt);
+
+    Disk& disk_;
+    Cards cards_;
+    std::optional<Database> index_;
+    std::map<std::string, Row> rows_;
+    std::vector<std::string> broken_;
+    std::optional<std::unordered_map<std::string, std::string>> removed_;      // SHA-256 -> id, made when it is needed
+    std::chrono::steady_clock::time_point committed_{};
+};
+
+}  // namespace dorli

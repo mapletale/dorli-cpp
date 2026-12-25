@@ -1,25 +1,10 @@
 #include "drafts.h"
 
 #include <algorithm>
-#include <ctime>
+
+#include "times.h"
 
 namespace dorli {
-
-namespace {
-
-std::string now_utc() {
-    const std::time_t t = std::time(nullptr);
-    std::tm tm{};
-#ifdef _WIN32
-    gmtime_s(&tm, &t);
-#else
-    gmtime_r(&t, &tm);
-#endif
-    char out[32];
-    return std::string(out, std::strftime(out, sizeof out, "%Y-%m-%dT%H:%M:%SZ", &tm));
-}
-
-}  // namespace
 
 std::vector<SavedDraft> saved_drafts(const Path& folder) {
     std::vector<SavedDraft> out;
@@ -67,7 +52,7 @@ bool Draft::flush() {
     if (!due_) return problem_.empty();
     try {
         if (file_.empty()) {
-            std::string stamp = now_utc();
+            std::string stamp = utc_now();
             std::erase(stamp, ':');
             std::error_code e;
             int n = 1;
@@ -75,7 +60,7 @@ bool Draft::flush() {
                 file_ = folder_ / (stamp + "-" + std::to_string(n++) + ".json");
             } while (std::filesystem::exists(file_, e));
         }
-        write_atomic(disk_, file_, dump_json({{"format", 1}, {"place", place_}, {"time", now_utc()}, {"text", text_}}));
+        write_atomic(disk_, file_, dump_json({{"format", 1}, {"place", place_}, {"time", utc_now()}, {"text", text_}}));
     } catch (const DiskError& e) {
         problem_ = e.what();
         return false;

@@ -1,5 +1,6 @@
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <array>
@@ -76,6 +77,20 @@ void Disk::sync_dir(const Path& path) {
     // Some file systems cannot do it. The file itself is whole in any case.
     [[maybe_unused]] const int result = ::fsync(fd);
     ::close(fd);
+}
+
+void Disk::flush() { ::sync(); }
+
+FileStamp file_stamp(const Path& path) {
+    struct stat st {};
+    if (::stat(path.c_str(), &st) != 0) fail(path);
+#ifdef __APPLE__
+    const timespec& t = st.st_mtimespec;
+#else
+    const timespec& t = st.st_mtim;
+#endif
+    return {static_cast<std::int64_t>(st.st_size), static_cast<std::int64_t>(t.tv_sec) * 1'000'000'000 + t.tv_nsec,
+            S_ISREG(st.st_mode)};
 }
 
 std::string read_file(const Path& path) {

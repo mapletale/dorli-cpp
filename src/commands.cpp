@@ -1,0 +1,78 @@
+#include "commands.h"
+
+#include <iostream>
+
+#include "books.h"
+#include "scan.h"
+
+namespace dorli {
+
+namespace {
+
+// The name of a file as the system has it.
+std::string shown_path(const std::string& path) {
+#ifdef _WIN32
+    return path;
+#else
+    return path_of(path).native();
+#endif
+}
+
+int report(const Scanner& scanner) {
+    for (const auto& p : scanner.problems) std::cerr << shown_path(p.path) << ": " << p.reason << "\n";
+    for (const auto& c : scanner.changed) {
+        std::cerr << shown_path(c.location.path) << ": the contents have changed; the card of \"" << c.title << "\" stays as it was\n";
+    }
+    std::cout << "New: " << scanner.added << ", back: " << scanner.restored << ", other files of known books: " << scanner.known
+              << ", without a file: " << scanner.missing << ", problems: " << scanner.problems.size() << "\n";
+    return scanner.problems.empty() && scanner.changed.empty() ? 0 : 1;
+}
+
+}  // namespace
+
+int scan_command(const std::vector<std::string>& folders) {
+    Disk disk;
+    Library library(disk, data_dir());
+    for (const std::string& folder : folders) {
+        std::error_code e;
+        if (!std::filesystem::is_directory(path_of(folder), e)) {
+            std::cerr << shown_path(folder) << ": there is no such folder\n";
+            return 1;
+        }
+    }
+    for (const std::string& folder : folders) library.set_folder({folder, true});
+    if (library.folders().empty()) {
+        std::cerr << "The library has no folders yet. Give one: dorli-cpp --scan FOLDER\n";
+        return 1;
+    }
+    Scanner scanner(library);
+    scanner.run();
+    return report(scanner);
+}
+
+int add_command(const std::vector<std::string>& files) {
+    Disk disk;
+    Library library(disk, data_dir());
+    Scanner scanner(library);
+    for (const std::string& file : files) {
+        try {
+            scanner.add_file(path_of(file));
+        } catch (const BookError& e) {
+            scanner.problems.push_back({file, e.what()});
+        }
+    }
+    return report(scanner);
+}
+
+int find_command(const std::string& query) {
+    Disk disk;
+    const Library library(disk, data_dir());
+    for (const Row* row : library.find(query)) {
+        std::cout << (row->authors.empty() ? "" : row->authors + " - ") << row->title;
+        if (!row->series.empty()) std::cout << " (" << row->series << (row->number.empty() ? "" : " #" + row->number) << ")";
+        std::cout << (row->missing ? " [no file]" : "") << "\n";
+    }
+    return 0;
+}
+
+}  // namespace dorli

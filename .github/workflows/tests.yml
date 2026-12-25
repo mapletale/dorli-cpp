@@ -35,6 +35,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - name: vcpkg
         run: |
           root="${VCPKG_INSTALLATION_ROOT:-}"
@@ -53,5 +56,12 @@ jobs:
             ${{ matrix.triplet && format('-DVCPKG_TARGET_TRIPLET={0}', matrix.triplet) || '' }}
       - name: Build
         run: cmake --build build --config $TYPE --parallel
-      - name: Tests
+      - name: Unit tests
         run: ctest --test-dir build -C $TYPE --output-on-failure
+      - name: Terminal tests
+        run: |
+          python -m pip install -q -r tests/terminal/requirements.txt
+          DORLI=build/dorli-cpp
+          if [ "$RUNNER_OS" = Windows ]; then DORLI=build/$TYPE/dorli-cpp.exe; fi
+          export DORLI
+          python -m pytest -v -n 3 tests/terminal

@@ -3,5 +3,11 @@
   "name": "dorli-cpp",
   "version-string": "0.1.0-dev",
   "license": "MIT",
-  "dependencies": []
+  "dependencies": ["utf8proc"],
+  "features": {
+    "tests": {
+      "description": "Unit tests",
+      "dependencies": ["catch2"]
+    }
+  }
 }

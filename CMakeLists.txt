@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
 
+option(DORLI_TESTS "Build the unit tests" ON)
+if(DORLI_TESTS)
+  list(APPEND VCPKG_MANIFEST_FEATURES "tests")
+endif()
+
 project(dorli-cpp VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -13,6 +18,21 @@ if(MSVC AND VCPKG_TARGET_TRIPLET MATCHES "-static$")
 endif()
 
 option(DORLI_WERROR "Treat warnings as errors" OFF)
+
+# utf8proc has a CMake package in vcpkg and only a pkg-config file in Linux distributions.
+find_package(unofficial-utf8proc CONFIG QUIET)
+if(TARGET utf8proc)
+  set(DORLI_UTF8PROC utf8proc)
+else()
+  find_package(utf8proc CONFIG QUIET)
+  if(TARGET utf8proc::utf8proc)
+    set(DORLI_UTF8PROC utf8proc::utf8proc)
+  else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(UTF8PROC REQUIRED IMPORTED_TARGET libutf8proc)
+    set(DORLI_UTF8PROC PkgConfig::UTF8PROC)
+  endif()
+endif()
 
 add_library(dorli_options INTERFACE)
 if(MSVC)
@@ -33,13 +53,30 @@ else()
   endif()
 endif()
 
-target_compile_definitions(dorli_options INTERFACE DORLI_VERSION="${PROJECT_VERSION}-dev")
+add_library(dorli_core STATIC
+  src/editor.cpp
+  src/input.cpp
+  src/input_windows.cpp
+  src/screen.cpp
+  src/unicode.cpp
+  $<IF:$<PLATFORM_ID:Windows>,src/terminal_windows.cpp,src/terminal_posix.cpp>)
+target_include_directories(dorli_core PUBLIC src)
+target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}-dev")
+target_link_libraries(dorli_core PUBLIC dorli_options PRIVATE ${DORLI_UTF8PROC})
 
-add_executable(dorli-cpp src/main.cpp)
-target_link_libraries(dorli-cpp PRIVATE dorli_options)
+add_executable(dorli-cpp src/main.cpp src/input_test.cpp)
+target_link_libraries(dorli-cpp PRIVATE dorli_core)
 install(TARGETS dorli-cpp RUNTIME)
 
-
-enable_testing()
-add_test(NAME version COMMAND dorli-cpp --version)
-set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "dorli-cpp ${PROJECT_VERSION}")
+if(DORLI_TESTS)
+  enable_testing()
+  find_package(Catch2 3 CONFIG REQUIRED)
+  add_executable(unit_tests
+    tests/unit/test_editor.cpp
+    tests/unit/test_input.cpp
+    tests/unit/test_input_windows.cpp
+    tests/unit/test_screen.cpp
+    tests/unit/test_unicode.cpp)
+  target_link_libraries(unit_tests PRIVATE dorli_core Catch2::Catch2WithMain)
+  add_test(NAME unit COMMAND unit_tests)
+endif()

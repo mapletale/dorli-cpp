@@ -1,0 +1,30 @@
+name: vcpkg
+description: Gets vcpkg at the commit that vcpkg.json names, and keeps the built libraries
+inputs:
+  key:
+    description: What the built libraries depend on, besides vcpkg.json
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: vcpkg-cache
+        key: vcpkg-${{ inputs.key }}-${{ hashFiles('vcpkg.json', 'cmake/triplets/*') }}
+    - shell: bash
+      run: |
+        # exactly the commit that vcpkg.json names, so all the systems have the same versions of the libraries
+        commit=$(python -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+        root="$RUNNER_TEMP/vcpkg"
+        git init -q "$root"
+        git -C "$root" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$commit"
+        git -C "$root" checkout -q FETCH_HEAD
+        if [ "$RUNNER_OS" = Windows ]; then
+          cmd //c "$(cygpath -w "$root/bootstrap-vcpkg.bat")" -disableMetrics
+        else
+          "$root/bootstrap-vcpkg.sh" -disableMetrics
+        fi
+        mkdir -p vcpkg-cache
+        echo "VCPKG=${root//\\//}" >> "$GITHUB_ENV"
+        echo "VCPKG_ROOT=${root//\\//}" >> "$GITHUB_ENV"
+        echo "VCPKG_DEFAULT_BINARY_CACHE=$(python -c "import os; print(os.path.abspath('vcpkg-cache'))")" >> "$GITHUB_ENV"

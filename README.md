@@ -87,6 +87,16 @@ with the same file offers it back.
 The data is in `~/.local/share/dorlib-cpp` on Linux and macOS and in `%APPDATA%\dorlib-cpp\library` on Windows, or in
 the folder named by `DORLI_DATA`. It is apart from the data of Dornix Library.
 
+## Installing
+
+The program is one file. Take the archive for your system from
+[Releases](https://github.com/mapletale/dorli-cpp/releases), unpack it and start `dorli-cpp` in a terminal. It needs
+Ubuntu 22.04, Debian 12 or another Linux with glibc 2.35, macOS 13, or Windows 10 version 1809; nothing else has to be
+installed.
+
+The program is not signed. macOS may refuse to start it until you run `xattr -d com.apple.quarantine dorli-cpp`, and
+Windows may ask whether to run it. `SHA256SUMS` in the release has the checksums of the archives.
+
 ## Building
 
 You need CMake 3.22, a compiler with C++20 (GCC 11, Clang 14, Xcode 14, Visual Studio 2022) and
@@ -139,6 +149,10 @@ cmake -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DDORLI_FUZZ=ON -DDORLI_SANITIZ
 cmake --build build-fuzz
 python tests/fuzz/seeds.py seeds && mkdir -p found && build-fuzz/fuzz_books -max_total_time=300 found seeds
 ```
+
+A release is made by a tag: `git tag v0.1.0 && git push origin v0.1.0`, with the version of `CMakeLists.txt`. The archives
+are built, started on systems where nothing is installed for them, and put into a draft of a release. What only a person can
+see is in [docs/manual-checks.md](docs/manual-checks.md).
 
 ## License
 

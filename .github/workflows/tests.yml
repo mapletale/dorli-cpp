@@ -43,27 +43,9 @@ jobs:
           repository: mapletale/dornix-library
           ref: 62cd936ae57b62bbb5a6c08307033b37878cae1e
           path: reference
-      - uses: actions/cache@v4
+      - uses: ./.github/actions/vcpkg
         with:
-          path: vcpkg-cache
-          key: vcpkg-${{ matrix.os }}-${{ matrix.triplet }}-${{ matrix.cxx }}-${{ hashFiles('vcpkg.json') }}
-      - name: vcpkg
-        run: |
-          # exactly the commit that vcpkg.json names, so all the systems have the same versions of the libraries
-          commit=$(python -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
-          root="$RUNNER_TEMP/vcpkg"
-          git init -q "$root"
-          git -C "$root" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$commit"
-          git -C "$root" checkout -q FETCH_HEAD
-          if [ "$RUNNER_OS" = Windows ]; then
-            cmd //c "$(cygpath -w "$root/bootstrap-vcpkg.bat")" -disableMetrics
-          else
-            "$root/bootstrap-vcpkg.sh" -disableMetrics
-          fi
-          mkdir -p vcpkg-cache
-          echo "VCPKG=${root//\\//}" >> "$GITHUB_ENV"
-          echo "VCPKG_ROOT=${root//\\//}" >> "$GITHUB_ENV"
-          echo "VCPKG_DEFAULT_BINARY_CACHE=$(python -c "import os; print(os.path.abspath('vcpkg-cache'))")" >> "$GITHUB_ENV"
+          key: ${{ matrix.os }}-${{ matrix.triplet }}-${{ matrix.cxx }}
       - name: Configure
         run: |
           [ -n "$CC" ] || unset CC CXX

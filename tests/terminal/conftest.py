@@ -61,6 +61,8 @@ class Terminal:
                 self.stream.feed(data)
 
     def resize(self, rows, cols):
+        with self.lock:             # first, as in a real terminal: the program may answer at once
+            self.screen.resize(rows, cols)
         if WINDOWS:
             self.process.setwinsize(rows, cols)
         else:
@@ -68,8 +70,6 @@ class Terminal:
             import struct
             import termios
             fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-        with self.lock:
-            self.screen.resize(rows, cols)
 
     def send(self, text):
         """Text as a terminal sends it, or bytes to cut it anywhere."""
@@ -83,6 +83,16 @@ class Terminal:
     def text(self):
         with self.lock:
             return "\n".join(line.rstrip() for line in self.screen.display)
+
+    def picture(self):
+        """The text when the program has stopped drawing: it may come in several pieces."""
+        text, since, end = self.text(), time.time(), time.time() + 10
+        while time.time() - since < 0.3 and time.time() < end:
+            time.sleep(0.02)
+            now = self.text()
+            if now != text:
+                text, since = now, time.time()
+        return text
 
     def wait_for(self, needle, timeout=10):
         end = time.time() + timeout

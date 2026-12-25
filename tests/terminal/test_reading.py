@@ -40,7 +40,7 @@ def the_card(tmp_path):
 def test_read_and_continue(window, books, tmp_path):
     t = opened(window, books)
     keys(t, (TAB, "Contents"), ("глава 2", "Глава 2  "), (ENTER, "Абзац 201"), (PGDN, "Абзац 225"))
-    page = t.text()
+    page = t.picture()
     escape(t)
     t.wait_for("1 of 1")
     close(t)
@@ -48,7 +48,7 @@ def test_read_and_continue(window, books, tmp_path):
     assert the_card(tmp_path)["status"] == "reading"
     t = window()
     keys(t, ("", "1 of 1"), (F9, "Continue reading"), (ENTER, "Абзац 225"))
-    assert t.text() == page
+    assert t.picture() == page
     keys(t, (END, "100%"), (ESC, "Mark the book as finished"), ("y", "Finished"))
     close(t)
 
@@ -135,7 +135,7 @@ def test_resizing_a_book(window, books, lang, title, size):
     escape(t)
     t.wait_gone("┌")
     keys(t, (ENTER, "Лиса"), (PGDN, "Абзац 1"))
-    before = t.text()
+    before = t.picture()
     r = random.Random(size[0])
     for _ in range(8):
         t.resize(r.randint(1, 60), r.randint(1, 200))
@@ -154,7 +154,7 @@ def test_resizing_a_book(window, books, lang, title, size):
 def test_selecting_by_the_mouse(window, books, tmp_path):
     t = opened(window, books)
     keys(t, (PGDN, "Абзац 102"))
-    y, line = next((y, line) for y, line in enumerate(t.text().split("\n")) if "Абзац 102" in line)
+    y, line = next((y, line) for y, line in enumerate(t.picture().split("\n")) if "Абзац 102" in line)
     x = line.index("Абзац 102")
     t.send("\x1b[<0;%d;%dM" % (x + 1, y + 1))
     t.send("\x1b[<32;%d;%dM" % (x + 5, y + 1))
@@ -176,7 +176,7 @@ def test_selecting_by_the_mouse(window, books, tmp_path):
 def test_signs_in_the_margin(window, books, name, sign):
     t = opened(window, books, env={"TERM": name})
     keys(t, (PGDN, "Абзац 102"), (ENTER, "1-6 color"), (DOWN, "1-6"), ("4", "Highlighted"))
-    line = next(line for line in t.text().split("\n") if "Абзац 102" in line)
+    line = next(line for line in t.picture().split("\n") if "Абзац 102" in line)
     assert line.strip().startswith("4") == sign
 
 

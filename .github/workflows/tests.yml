@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: mapletale/dornix-library
-          ref: e525a59fc6b46d6b2f2862cca6eefb20ce0c5ef5
+          ref: 62cd936ae57b62bbb5a6c08307033b37878cae1e
           path: reference
       - uses: actions/cache@v4
         with:

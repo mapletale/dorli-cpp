@@ -63,37 +63,13 @@ class Program:
         return json.loads(line)
 
 
-MARKS = dict.fromkeys(list(range(0xF0000, 0xF1000)) + list(range(0x100000, 0x101000)) + [0xFFFFD])
-
-
-def without_marks(book):
-    """The reference leaves its inner marks in the text of a broken FB2 file that is read like HTML."""
-    if book.get("fmt") != "fb2" or not any(ord(c) in MARKS for ch, blocks in book["chapters"]
-                                           for text in [ch] + [t for _k, t in blocks] for c in text):
-        return None
-    return [[ch.translate(MARKS), [[k, t.translate(MARKS)] for k, t in blocks]] for ch, blocks in book["chapters"]]
-
-
 def is_known(part, theirs, ours, whole):
     """Is it one of the differences that are meant to be? whole: everything the reference tells about the book."""
     if part == "cover":
-        return theirs is None           # the reference refuses a picture with a spoiled end
-    if "surrogates not allowed" in theirs.get("error", ""):
-        return True                     # a few bytes that are not text: the reference refuses the whole book
+        return False
     if part == "info" and "error" in ours and "error" in whole["book"]:
         return True                     # facts from a damaged archive with a book that nobody can read
-    if "error" in theirs and "error" in ours:
-        return True                     # both refuse the book, only the words are different
-    if part == "book" and "error" not in theirs and "error" not in ours:
-        if theirs["fmt"] == "md" and theirs["title"] != ours["title"]:
-            # the reference leaves the marks of a footnote in the title of the book
-            theirs = dict(theirs, title=theirs["title"].translate(MARKS))
-            if theirs == ours:
-                return True
-        chapters = without_marks(theirs)
-        if chapters is not None:
-            return chapters == ours["chapters"] and all(theirs[k] == ours[k] for k in ("title", "author", "damaged"))
-    return False
+    return "error" in theirs and "error" in ours    # both refuse the book, only the words are different
 
 
 def differences(theirs, ours):

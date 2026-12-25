@@ -135,7 +135,7 @@ protected:
     }
 
     void empty_tag(const Text& tag, const std::vector<Attribute>& attributes) override {
-        // <title/> and <script src="x"/> have nothing inside. Dornix Library 0.9 skips the rest of the page after them.
+        // <title/> and <script src="x"/> have nothing inside. The page goes on after them.
         if (is_skipped(tag)) return;
         start_tag(tag, attributes);
         if (tag == U"a") end_link();

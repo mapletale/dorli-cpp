@@ -64,7 +64,7 @@ public:
 
 // It has to grow when a change can move paragraphs or characters: places in books are stored together with this
 // number. Equal numbers here and in Dornix Library mean equal places.
-inline constexpr int parser_version = 3;
+inline constexpr int parser_version = 4;
 
 // name: of the file, its extension tells the format. codec: of a text file, if the user has chosen one.
 // Throws BookError.

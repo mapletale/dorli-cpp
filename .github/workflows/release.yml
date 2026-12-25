@@ -97,7 +97,7 @@ jobs:
         run: |
           mkdir program
           case $(echo dist/*) in
-            *.zip) unzip -q dist/*.zip -d program ;;
+            *.zip) "$SYSTEMROOT/System32/tar.exe" -xf dist/*.zip -C program ;;   # Git for Windows has no unzip
             *) tar -xzf dist/*.tar.gz -C program ;;
           esac
           folder=$(echo program/*)

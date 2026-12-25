@@ -1,0 +1,56 @@
+#include <exception>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+namespace {
+
+constexpr const char* usage =
+    "Usage: dorli-cpp [OPTION]\n"
+    "\n"
+    "  -h, --help          show this help\n"
+    "  -V, --version       show the version\n";
+
+int run(const std::vector<std::string>& args) {
+    if (args.size() == 1 && (args[0] == "-V" || args[0] == "--version")) {
+        std::cout << "dorli-cpp " << DORLI_VERSION << "\n";
+        return 0;
+    }
+    if (args.empty() || (args.size() == 1 && (args[0] == "-h" || args[0] == "--help"))) {
+        std::cout << usage;
+        return 0;
+    }
+    std::cerr << usage;
+    return 2;
+}
+
+int guarded(const std::vector<std::string>& args) {
+    try {
+        return run(args);
+    } catch (const std::exception& e) {
+        std::cerr << "dorli-cpp: " << e.what() << "\n";
+        return 1;
+    }
+}
+
+}  // namespace
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+    std::vector<std::string> args;
+    for (int i = 1; i < argc; ++i) {
+        const int size = WideCharToMultiByte(CP_UTF8, 0, argv[i], -1, nullptr, 0, nullptr, nullptr);
+        std::string arg(static_cast<std::size_t>(size), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, argv[i], -1, arg.data(), size, nullptr, nullptr);
+        arg.pop_back();
+        args.push_back(std::move(arg));
+    }
+    return guarded(args);
+}
+#else
+int main(int argc, char** argv) { return guarded({argv + 1, argv + argc}); }
+#endif

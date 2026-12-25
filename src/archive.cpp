@@ -1,0 +1,136 @@
+#include "archive.h"
+
+#include <zip.h>
+
+#include <optional>
+
+namespace dorli {
+
+namespace {
+
+std::string message(zip_error_t* e) {
+    std::string out = zip_error_strerror(e);
+    zip_error_fini(e);
+    return out;
+}
+
+// Throws ZipError.
+std::shared_ptr<void> open_archive(std::string_view data) {
+    zip_error_t error;
+    zip_error_init(&error);
+    zip_source_t* source = zip_source_buffer_create(data.data(), data.size(), 0, &error);
+    if (!source) throw ZipError(message(&error));
+    zip_t* archive = zip_open_from_source(source, ZIP_RDONLY, &error);
+    if (!archive) {
+        zip_source_free(source);
+        throw ZipError(message(&error));
+    }
+    zip_error_fini(&error);
+    return std::shared_ptr<void>(archive, [](void* a) { zip_discard(static_cast<zip_t*>(a)); });
+}
+
+// The archive with a new end, made by its list of files. Nothing if there is no list. If bytes were lost or added in
+// the middle, the files before that place are where the list says, and the files after it are not: with move, they
+// are moved there.
+std::optional<std::string> repaired(std::string_view data, bool move) {
+    static constexpr std::string_view end_sign("PK\5\6"), item_sign("PK\1\2");
+    static constexpr std::size_t end_size = 22, item_size = 46;
+    const auto number = [&](std::size_t at, std::size_t bytes) {
+        std::size_t n = 0;
+        while (bytes-- > 0) n = n << 8 | static_cast<unsigned char>(data[at + bytes]);
+        return n;
+    };
+    const std::size_t end = data.rfind(end_sign);
+    if (end == data.npos || end + end_size > data.size()) return std::nullopt;
+    const std::size_t size = number(end + 12, 4), told = number(end + 16, 4);
+    if (size > end || !data.substr(end - size).starts_with(item_sign)) return std::nullopt;
+    const std::size_t start = end - size;
+    std::size_t at = start, count = 0;
+    while (at + item_size <= end && data.substr(at).starts_with(item_sign)) {
+        at += item_size + number(at + 28, 2) + number(at + 30, 2) + number(at + 32, 2);
+        ++count;
+    }
+    if (at > end || count > 0xFFFE) return std::nullopt;
+    std::string out;
+    if (!move) {
+        out = data.substr(0, at);
+    } else if (told > start) {
+        if (told - start > data.size()) return std::nullopt;
+        out.assign(told - start, '\0');
+        out.append(data.substr(0, at));
+    } else {
+        out = data.substr(start - told, at - (start - told));
+    }
+    out += end_sign;
+    out.append(4, '\0');
+    const auto put = [&](std::size_t n, int bytes) {
+        for (; bytes > 0; --bytes, n >>= 8) out += static_cast<char>(n & 0xFF);
+    };
+    put(count, 2);
+    put(count, 2);
+    put(at - start, 4);
+    put(move ? told : start, 4);
+    put(0, 2);
+    return out;
+}
+
+}  // namespace
+
+Zip::Zip(std::string_view data, std::size_t limit) : left_(limit) {
+    try {
+        archives_.push_back(open_archive(data));
+    } catch (const ZipError&) {         // some of the files may still be whole
+        for (const bool move : {false, true}) {
+            auto again = repaired(data, move);
+            if (!again) continue;
+            const auto& copy = repaired_.emplace_back(std::make_shared<std::string>(std::move(*again)));
+            try {
+                archives_.push_back(open_archive(*copy));
+            } catch (const ZipError&) {
+            }
+        }
+        if (archives_.empty()) throw;
+    }
+    auto* archive = static_cast<zip_t*>(archives_[0].get());
+    const zip_int64_t count = zip_get_num_entries(archive, 0);
+    for (zip_int64_t i = 0; i < count; ++i) {
+        const char* name = zip_get_name(archive, static_cast<zip_uint64_t>(i), ZIP_FL_ENC_GUESS);
+        if (!name) continue;
+        names_.push_back(from_utf8(name));
+        index_[names_.back()] = static_cast<std::size_t>(i);      // the last one with the same name counts
+    }
+}
+
+std::string Zip::read(TextView name) {
+    const auto it = index_.find(Text(name));
+    if (it == index_.end()) throw ZipError("There is no item named '" + to_utf8(name) + "' in the archive");
+    for (std::size_t i = 0;; ++i) {
+        try {
+            return read_from(archives_[i].get(), it->second);
+        } catch (const ZipTooLarge&) {
+            throw;
+        } catch (const ZipError&) {
+            if (i + 1 == archives_.size()) throw;
+        }
+    }
+}
+
+std::string Zip::read_from(void* opened, std::size_t index) {
+    auto* archive = static_cast<zip_t*>(opened);
+    const std::unique_ptr<zip_file_t, decltype(&zip_fclose)> file(zip_fopen_index(archive, index, 0), zip_fclose);
+    if (!file) throw ZipError(zip_strerror(archive));
+    // The size that the archive tells may be false, so memory is taken only for what really comes out.
+    std::string out;
+    char part[1 << 16];
+    for (;;) {
+        const zip_int64_t n = zip_fread(file.get(), part, sizeof part);
+        if (n < 0) throw ZipError(zip_file_strerror(file.get()));
+        if (n == 0) break;
+        if (static_cast<std::size_t>(n) > left_) throw ZipTooLarge("the archive unpacks into too much data");
+        left_ -= static_cast<std::size_t>(n);
+        out.append(part, static_cast<std::size_t>(n));
+    }
+    return out;
+}
+
+}  // namespace dorli

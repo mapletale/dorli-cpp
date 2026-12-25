@@ -17,6 +17,7 @@ if(MSVC AND VCPKG_TARGET_TRIPLET MATCHES "-static$")
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
+option(DORLI_FUZZ "Build the fuzzer of the book formats; needs Clang" OFF)
 option(DORLI_WERROR "Treat warnings as errors" OFF)
 
 # utf8proc has a CMake package in vcpkg and only a pkg-config file in Linux distributions.
@@ -35,6 +36,21 @@ else()
 endif()
 
 find_package(nlohmann_json 3.11 CONFIG REQUIRED)
+find_package(EXPAT REQUIRED)
+
+# vcpkg has CMake packages for libzip and PCRE2; those of Linux distributions are not always whole.
+if(DEFINED VCPKG_TARGET_TRIPLET)
+  find_package(libzip CONFIG REQUIRED)
+  find_package(PCRE2 CONFIG REQUIRED COMPONENTS 32BIT)
+  set(DORLI_ZIP libzip::zip)
+  set(DORLI_PCRE2 PCRE2::32BIT)
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(LIBZIP REQUIRED IMPORTED_TARGET libzip)
+  pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-32)
+  set(DORLI_ZIP PkgConfig::LIBZIP)
+  set(DORLI_PCRE2 PkgConfig::PCRE2)
+endif()
 
 add_library(dorli_options INTERFACE)
 if(MSVC)
@@ -56,20 +72,36 @@ else()
 endif()
 
 add_library(dorli_core STATIC
+  src/archive.cpp
+  src/book_epub.cpp
+  src/book_fb2.cpp
+  src/book_html.cpp
+  src/book_markdown.cpp
+  src/book_office.cpp
+  src/book_text.cpp
+  src/bookinfo.cpp
+  src/books.cpp
   src/cards.cpp
   src/disk.cpp
   src/drafts.cpp
   src/editor.cpp
+  src/encodings.cpp
+  src/html_parser.cpp
   src/input.cpp
   src/input_windows.cpp
   src/json.cpp
+  src/parsing.cpp
+  src/regex.cpp
   src/screen.cpp
+  src/text.cpp
   src/unicode.cpp
+  src/xml.cpp
   $<IF:$<PLATFORM_ID:Windows>,src/disk_windows.cpp,src/disk_posix.cpp>
   $<IF:$<PLATFORM_ID:Windows>,src/terminal_windows.cpp,src/terminal_posix.cpp>)
 target_include_directories(dorli_core PUBLIC src)
 target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}-dev")
-target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json PRIVATE ${DORLI_UTF8PROC})
+target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json 
+                      PRIVATE EXPAT::EXPAT ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
 
 add_executable(dorli-cpp src/main.cpp src/input_test.cpp)
 target_link_libraries(dorli-cpp PRIVATE dorli_core)
@@ -79,6 +111,7 @@ if(DORLI_TESTS)
   enable_testing()
   find_package(Catch2 3 CONFIG REQUIRED)
   add_executable(unit_tests
+    tests/unit/test_books.cpp
     tests/unit/test_cards.cpp
     tests/unit/test_drafts.cpp
     tests/unit/test_editor.cpp
@@ -87,7 +120,17 @@ if(DORLI_TESTS)
     tests/unit/test_json.cpp
     tests/unit/test_screen.cpp
     tests/unit/test_unicode.cpp)
-  target_link_libraries(unit_tests PRIVATE dorli_core Catch2::Catch2WithMain)
+  target_link_libraries(unit_tests PRIVATE dorli_core Catch2::Catch2WithMain ${DORLI_ZIP})
   target_compile_definitions(unit_tests PRIVATE DORLI_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
   add_test(NAME unit COMMAND unit_tests)
+  add_executable(book_dump tools/book_dump.cpp)
+  target_link_libraries(book_dump PRIVATE dorli_core)
+endif()
+
+if(DORLI_FUZZ)
+  target_compile_options(dorli_core PRIVATE -fsanitize=fuzzer-no-link)
+  add_executable(fuzz_books tests/fuzz/fuzz_books.cpp)
+  target_link_libraries(fuzz_books PRIVATE dorli_core)
+  target_compile_options(fuzz_books PRIVATE -fsanitize=fuzzer)
+  target_link_options(fuzz_books PRIVATE -fsanitize=fuzzer)
 endif()

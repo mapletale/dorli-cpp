@@ -3,7 +3,14 @@
   "name": "dorli-cpp",
   "version-string": "0.1.0-dev",
   "license": "MIT",
-  "dependencies": ["nlohmann-json", "utf8proc"],
+  "builtin-baseline": "d07e37a8b507a250a09696253b41e1a82df0240e",
+  "dependencies": [
+    "expat",
+    { "name": "libzip", "default-features": false },
+    "nlohmann-json",
+    { "name": "pcre2", "default-features": false },
+    "utf8proc"
+  ],
   "features": {
     "tests": {
       "description": "Unit tests",

@@ -262,7 +262,7 @@ TEST_CASE("a full disk does not take the text away") {
 TEST_CASE("a file that has moved is shown to the card") {
     Program p;
     p.scan();
-    std::filesystem::rename(p.books / "b.fb2", p.t.path / "другое.fb2");
+    std::filesystem::rename(p.books / "b.fb2", p.t.path / path_of("другое.fb2"));
     p.run("'бета' M-b 'w' Backspace 'другое.fb2' Enter");
     CHECK(p.shows("The file is found"));
     put(p.books / "a.fb2", fb2("Альфа 2"));

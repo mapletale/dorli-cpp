@@ -30,7 +30,7 @@ struct Program {
     Disk disk;
     FakeConsole console;
     FakeDesktop desktop;
-    Path books = t.path / "книги", data = t.path / "data", settings = t.path / "settings.json";
+    Path books = t.path / path_of("книги"), data = t.path / "data", settings = t.path / "settings.json";
     std::string last;           // the picture at the end
     std::vector<std::string> pictures;
 

@@ -38,7 +38,7 @@ std::string long_book(const std::string& word = "Абзац") {
 struct Reading : Program {
     Reading() {
         for (const char* name : {"a.fb2", "b.fb2", "v.fb2"}) std::filesystem::remove(books / name);
-        put(books / "лиса.fb2", long_book());
+        put(books / path_of("лиса.fb2"), long_book());
         scan();
     }
     Json card() { return cards().begin()->second; }
@@ -75,9 +75,9 @@ TEST_CASE("a book is read from the place where it was left") {
         CHECK(p.card()["position"]["percent"] == 100.0);
     }
     SECTION("the text of the file has changed") {
-        put(p.books / "лиса.fb2", long_book());
+        put(p.books / path_of("лиса.fb2"), long_book());
         const std::string quote = p.card()["position"]["exact"];
-        put(p.books / "лиса.fb2", long_book() + " ");
+        put(p.books / path_of("лиса.fb2"), long_book() + " ");
         p.run("Enter");
         CHECK(p.shows("the file has changed"));
         p.run("F2 's' Enter");
@@ -219,16 +219,16 @@ TEST_CASE("the list of notes") {
         CHECK(p.shows("Глава 3"));
     }
     SECTION("saved as Markdown") {
-        const std::string file = utf8_of(p.t.path / "заметки.md");
+        const std::string file = utf8_of(p.t.path / path_of("заметки.md"));
         p.run("C-n F2 '" + file + "' Enter");
-        const std::string text = read_file(p.t.path / "заметки.md");
+        const std::string text = read_file(p.t.path / path_of("заметки.md"));
         CHECK(text.starts_with("# Лиса\n\nАнна Ким\n\n## Глава 1\n\n> ёлка\n\n*green, "));
         CHECK(text.find("Третья\n") != std::string::npos);
         CHECK(text.find("**Bookmark**: Метка") != std::string::npos);
         p.run("C-n 'трет' F2 '" + file + "' Enter Enter Esc");         // not replaced without a yes
-        CHECK(read_file(p.t.path / "заметки.md") == text);
-        p.run("C-n F2 '" + utf8_of(p.books / "лиса.fb2") + "' Enter 'y'");
-        CHECK(read_file(p.books / "лиса.fb2") == long_book());
+        CHECK(read_file(p.t.path / path_of("заметки.md")) == text);
+        p.run("C-n F2 '" + utf8_of(p.books / path_of("лиса.fb2")) + "' Enter 'y'");
+        CHECK(read_file(p.books / path_of("лиса.fb2")) == long_book());
     }
 }
 
@@ -239,12 +239,12 @@ TEST_CASE("notes move to the new text of a book") {
     const std::string quote = quote_of(p.notes()[0]);
     std::string text = long_book();
     text.insert(text.find("<p>Лиса"), "<p>Предисловие, которого не было.</p>");
-    put(p.books / "лиса.fb2", text);
+    put(p.books / path_of("лиса.fb2"), text);
     p.run("F2 's' Enter");
     REQUIRE(p.cards().size() == 1);
     p.run("C-n Enter");
     CHECK(p.shows("* Моя мысль"));
-    put(p.books / "лиса.fb2", long_book("Глупость"));
+    put(p.books / path_of("лиса.fb2"), long_book("Глупость"));
     p.run("F2 's' Enter Esc Esc Enter 'l'");
     CHECK(p.shows("Моя мысль"));                    // its place may be lost, but the note is not
 }
@@ -416,7 +416,7 @@ TEST_CASE("random keys in a book", "[random]") {
         p.run("Enter " + sent);
         CHECK_FALSE(p.showed("Something went wrong"));
         CHECK(p.cards().size() == 1);
-        CHECK(sha256(read_file(p.books / "лиса.fb2")) == sha256(long_book()));
+        CHECK(sha256(read_file(p.books / path_of("лиса.fb2"))) == sha256(long_book()));
         for (const Json& n : p.notes()) CHECK(is_note(n));
     }
 }

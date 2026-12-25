@@ -1,5 +1,6 @@
 // DOCX and ODT.
 #include <algorithm>
+#include <iterator>
 
 #include "parsing.h"
 #include "regex.h"

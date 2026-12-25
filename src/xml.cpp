@@ -3,6 +3,7 @@
 #include <expat.h>
 
 #include <algorithm>
+#include <iterator>
 #include <memory>
 
 #include "encodings.h"

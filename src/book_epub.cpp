@@ -1,5 +1,6 @@
 // EPUB 2 and 3.
 #include <algorithm>
+#include <iterator>
 
 #include "parsing.h"
 

@@ -1,6 +1,7 @@
 #include "books.h"
 
 #include <algorithm>
+#include <iterator>
 
 #include "encodings.h"
 #include "parsing.h"

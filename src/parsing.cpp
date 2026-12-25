@@ -1,6 +1,7 @@
 #include "parsing.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace dorli::parsing {
 

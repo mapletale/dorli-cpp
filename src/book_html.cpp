@@ -1,5 +1,6 @@
 // HTML pages, alone and inside EPUB.
 #include <algorithm>
+#include <iterator>
 
 #include "html_parser.h"
 #include "parsing.h"

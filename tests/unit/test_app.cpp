@@ -61,7 +61,12 @@ struct Program {
         for (const auto& row : library.rows()) out[(*library.get(row.first))["meta"]["title"]] = *library.get(row.first);
         return out;
     }
-    bool shows(const std::string& text) const { return last.find(text) != std::string::npos; }
+    // A test that fails prints the picture.
+    bool shows(const std::string& text) const {
+        const bool found = last.find(text) != std::string::npos;
+        if (!found) UNSCOPED_INFO(last);
+        return found;
+    }
     bool showed(const std::string& text) const {
         return std::any_of(pictures.begin(), pictures.end(), [&](const std::string& p) { return p.find(text) != p.npos; });
     }

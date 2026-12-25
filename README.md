@@ -53,6 +53,24 @@ dorli-cpp --scan ~/Books                                    # finds books in fol
 dorli-cpp --find "author:tolstoy year:1860..1870"
 ```
 
+## Backup, and moving from Dornix Library
+
+```sh
+dorli-cpp --backup cards.zip                                # all the cards in one file
+dorli-cpp --import ~/.local/share/dorlib                    # adds the cards of Dornix Library, or of a backup
+dorli-cpp --restore cards.zip                               # puts the backup in the place of the library
+```
+
+The same is in the menu Library. A backup has the cards with notes, tags and places in the books, but not the files of
+the books. Both programs read the backups of each other; what is only in the backup of Dornix Library, such as books and
+dictionaries, is left in it. The library that cards are taken from is only read.
+
+An import keeps what is here: other cards fill the empty fields, and notes and tags of both sides stay. It can be
+repeated at any time, and then takes only what is new. A restore makes the library the same as the backup. Before both, the
+present library is saved to `backups` in the folder with the data.
+
+## Books and data
+
 FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. The files of books are never changed: a card is found
 by the contents of the file, so files can be moved and renamed. The next scan reads only what is new.
 
@@ -68,6 +86,16 @@ with the same file offers it back.
 
 The data is in `~/.local/share/dorlib-cpp` on Linux and macOS and in `%APPDATA%\dorlib-cpp\library` on Windows, or in
 the folder named by `DORLI_DATA`. It is apart from the data of Dornix Library.
+
+## Installing
+
+The program is one file. Take the archive for your system from
+[Releases](https://github.com/mapletale/dorli-cpp/releases), unpack it and start `dorli-cpp` in a terminal. It needs
+Ubuntu 22.04, Debian 12 or another Linux with glibc 2.35, macOS 13, or Windows 10 version 1809; nothing else has to be
+installed.
+
+The program is not signed. macOS may refuse to start it until you run `xattr -d com.apple.quarantine dorli-cpp`, and
+Windows may ask whether to run it. `SHA256SUMS` in the release has the checksums of the archives.
 
 ## Building
 
@@ -104,7 +132,7 @@ Python is needed only for the tests. One of the unit tests presses random keys; 
 Notes point at characters of a book, so the text of a book has to be the same as in Dornix Library, to the character.
 The comparison reads the same books with both programs and shows every difference. It makes random books itself or
 takes files. The other one keeps the same folders with both programs: files come, change, move and go away, cards are
-edited, and the cards, the list and the search have to stay the same. The third one changes the texts of books and
+edited, and the cards, the list and the search have to stay the same; then each program reads a backup made by the other. The third one changes the texts of books and
 looks whether both programs find the notes at the same places.
 
 ```sh
@@ -121,6 +149,10 @@ cmake -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DDORLI_FUZZ=ON -DDORLI_SANITIZ
 cmake --build build-fuzz
 python tests/fuzz/seeds.py seeds && mkdir -p found && build-fuzz/fuzz_books -max_total_time=300 found seeds
 ```
+
+A release is made by a tag: `git tag v0.1.0 && git push origin v0.1.0`, with the version of `CMakeLists.txt`. The archives
+are built, started on systems where nothing is installed for them, and put into a draft of a release. What only a person can
+see is in [docs/manual-checks.md](docs/manual-checks.md).
 
 ## License
 

@@ -1,5 +1,6 @@
 """Works with the same folders of books in Dornix Library and in this program: files come, change, move and go away,
-cards are edited, and after every step the cards, the list, the search and the scans have to be the same.
+cards are edited, and after every step the cards, the list, the search and the scans have to be the same. In the end each program
+reads a backup made by the other one.
 
     python tests/compare/library.py --reference ../dornix-library --dump build/library_dump [--count 20]
 """
@@ -309,6 +310,42 @@ class Test:
         self.same("scan", a, b)
         self.same("problems", *names)
 
+    def back_up(self):
+        """Each program reads the backup of the other one, and this program also the folder of Dornix Library."""
+        from dorlib import backup, config
+        files = [os.path.join(self.root, n) for n in ("theirs.zip", "ours.zip")]
+        for _step in backup.Backup(self.theirs.lib, dict(config.DEFAULTS), files[0], False).run():
+            pass
+        count = len(self.cards(self.data[0], "books"))
+        self.same("books in the backup", count, self.ours("backup", path=files[1]))
+        for n, (how, path) in enumerate([("import", files[0]), ("replace", files[0]), ("import", self.data[0])]):
+            data = os.path.join(self.root, "copy%d" % n)
+            ours = Program(self.dump, data)
+            got = ours(how, path=path)
+            if how == "import":
+                self.same("a new import", [count, 0, 0, 0, 0], got)
+                self.same("the second import", [0, 0, count, 0, 0], ours(how, path=path))
+            ours.close()
+            for folder in ("books", "removed"):
+                self.same("%s of %s: %s" % (how, path, folder), self.cards(self.data[0], folder), self.cards(data, folder))
+        lib = self.theirs.library.Library(os.path.join(self.root, "restored"))
+        archive = backup.Archive(files[1])
+        restore = backup.Restore(lib, archive, dict(config.DEFAULTS))
+        for _step in restore.run():
+            pass
+        restore.finish()
+        archive.close()
+        lib.close()
+
+        def without_places(cards):          # the files that are gone are left out there
+            for card in cards.values():
+                for f in card["files"]:
+                    f["locations"] = []
+            return cards
+        for folder in ("books", "removed"):
+            a, b = (without_places(self.cards(d, folder)) for d in (self.data[1], os.path.join(self.root, "restored")))
+            self.same("Dornix Library restores " + folder, b, a)
+
     def run(self, steps):
         for _i in range(steps):
             self.change_files()
@@ -329,6 +366,7 @@ class Test:
                     os.remove(os.path.join(self.data[1], "index.sqlite"))
                 self.open()
                 self.check()
+        self.back_up()
         self.close()
         return len(self.cards(self.data[1], "books"))
 

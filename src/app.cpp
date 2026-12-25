@@ -4,6 +4,7 @@
 #include <fstream>
 #include <unordered_map>
 
+#include "backup.h"
 #include "card_window.h"
 #include "text.h"
 #include "times.h"
@@ -47,6 +48,9 @@ const std::vector<App::Menu>& App::menus() {
           {nullptr, nullptr},
           {to_translate("&Removed books..."), "removed"},
           {to_translate("&Unsaved texts..."), "drafts"},
+          {nullptr, nullptr},
+          {to_translate("&Back up the cards..."), "backup"},
+          {to_translate("Bring &cards in..."), "import"},
           {nullptr, nullptr},
           {to_translate("E&xit"), "quit"}}},
         {to_translate("&Book"),
@@ -100,6 +104,7 @@ App::App(Console& console, Desktop& desktop, Disk& disk, Library& books, Path se
     set_language(settings.language);
     ui.palette.apply(settings.theme, settings.bold, colors_);
     ui.use_mouse(settings.mouse);
+    has_dornix_ = dornix_library().has_value();
     for (const Path& cover : list_files(library.cards().root() / "covers")) {       // shown the last time
         std::error_code e;
         std::filesystem::remove(library.cards().root() / "covers" / cover, e);
@@ -140,7 +145,7 @@ void App::guarded(const std::function<void()>& action) {
     } catch (const DiskError& e) {              // a full disk, a folder without write permission
         text = e.what();
     } catch (const LibraryError& e) {
-        text = tr(e.what());
+        text = reason_text(e.what());
     } catch (const std::exception& e) {
         const Path log = library.cards().root() / "errors.log";
         std::ofstream(log, std::ios::app) << utc_now() << " " << DORLI_VERSION << " " << e.what() << "\n";
@@ -413,6 +418,7 @@ void App::draw_list(int x0, int w) {
     if (library.rows().empty()) {
         lines = {tr("The library is empty."), "", tr("F2 - choose a folder with books and scan it"), tr("F3 - add one book"),
                  tr("F10 - menu, F1 - help")};
+        if (has_dornix_) lines.insert(lines.end() - 1, tr("Library, Bring cards in - take the cards of Dornix Library"));
     } else {
         lines = {base_.empty() ? tr("This virtual library is empty.") : tr("Nothing matches the filter. Esc clears it.")};
     }
@@ -666,6 +672,8 @@ void App::execute(const std::string& command) {
         {"all_tags", &App::cmd_all_tags},
         {"removed", &App::cmd_removed},
         {"drafts", &App::cmd_drafts},
+        {"backup", &App::cmd_backup},
+        {"import", &App::cmd_import},
         {"quit", [](App& a) { a.running_ = false; }},
         {"card", &App::open_card},
         {"read", &App::cmd_read},

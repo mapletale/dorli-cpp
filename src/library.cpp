@@ -288,6 +288,10 @@ bool add_tag(Json& card, const std::string& tag) {
 
 // ---------------------------------------------------------------- opening
 Library::Library(Disk& disk, Path root, const Progress& progress) : disk_(disk), cards_(disk, std::move(root)) {
+    open(progress);
+}
+
+void Library::open(const Progress& progress) {
     for (int attempt = 0;; ++attempt) {
         try {
             open_index();
@@ -575,6 +579,26 @@ std::optional<Json> Library::get(const std::string& id) const {
     return card ? std::optional(std::move(card->data)) : std::nullopt;
 }
 
+std::string Library::removed_id(const std::string& sha) {
+    if (!removed_) {
+        removed_.emplace();
+        for (const std::string& id : cards_.removed_ids()) {
+            if (const auto card = cards_.get_removed(id)) {
+                for (const Json& f : card->data["files"]) (*removed_)[f["sha256"]] = id;
+            }
+        }
+    }
+    const auto found = removed_->find(sha);
+    return found != removed_->end() ? found->second : "";
+}
+
+// The first version of a book may live on under this name.
+std::string Library::free_id(const std::string& base) const {
+    std::string id = base;
+    for (int n = 2; !cards_.is_free(id); ++n) id = base + "-" + std::to_string(n);
+    return id;
+}
+
 Library::AddResult Library::add(const BookInfo& info, const std::string& sha, std::int64_t size, const Location& location,
                                 bool hurry) {
     if (const std::string id = find_sha(sha); !id.empty()) {
@@ -585,16 +609,7 @@ Library::AddResult Library::add(const BookInfo& info, const std::string& sha, st
             return {id, Added::known};
         }
     }
-    if (!removed_) {
-        removed_.emplace();
-        for (const std::string& id : cards_.removed_ids()) {
-            if (const auto card = cards_.get_removed(id)) {
-                for (const Json& f : card->data["files"]) (*removed_)[f["sha256"]] = id;
-            }
-        }
-    }
-    const auto aside = removed_->find(sha);
-    const std::string old_id = aside != removed_->end() ? aside->second : "";
+    const std::string old_id = removed_id(sha);
     std::optional<Card> card = old_id.empty() ? std::nullopt : cards_.get_removed(old_id);
     const Added how = card ? Added::restored : Added::fresh;
     if (card) {
@@ -603,10 +618,7 @@ Library::AddResult Library::add(const BookInfo& info, const std::string& sha, st
     } else {
         card = Card{new_card(info, sha, size, location)};
     }
-    // The first version of the book may live on under this name.
-    const std::string base = card->data["id"];
-    std::string id = base;
-    for (int n = 2; !cards_.is_free(id); ++n) id = base + "-" + std::to_string(n);
+    const std::string id = free_id(card->data["id"]);
     card->data["id"] = id;
     save(*card, hurry && how == Added::fresh);
     if (how == Added::restored) {                   // not before the card is safe at its new place
@@ -677,6 +689,114 @@ bool Library::restore(const std::string& id) {
     index_->execute("DELETE FROM rejected");        // its file may have been moved meanwhile
     commit();
     return true;
+}
+
+// ---------------------------------------------------------------- cards from another library
+namespace {
+
+// Two lists of notes; of two versions of one note the later one stays.
+void join_notes(Json& mine, const Json& theirs) {
+    for (const Json& note : theirs) {
+        const auto same = std::find_if(mine.begin(), mine.end(), [&](const Json& n) { return n.value("id", Json()) == note.value("id", Json()); });
+        if (same == mine.end()) {
+            mine.push_back(note);
+        } else if (text_of(note, "changed") > text_of(*same, "changed")) {
+            *same = note;
+        }
+    }
+}
+
+std::string join_texts(const std::string& mine, const std::string& theirs) {
+    const std::string a = to_utf8(strip(from_utf8(mine))), b = to_utf8(strip(from_utf8(theirs)));
+    if (b.empty() || a.find(b) != a.npos) return mine;
+    return a.empty() || b.find(a) != b.npos ? theirs : a + "\n\n" + b;
+}
+
+// is_free: does no other book of the library have this file?
+void join_cards(Json& mine, const Json& theirs, const std::function<bool(const std::string&)>& is_free) {
+    for (const auto& [field, value] : theirs["edits"].items()) {
+        if (!mine["edits"].contains(field) && mine["meta"].value(field, Json()) != value) mine["edits"][field] = value;
+    }
+    for (const Json& t : theirs["tags"]) add_tag(mine, t);
+    if (mine["rating"] == 0) mine["rating"] = theirs["rating"];
+    if (mine["status"] == "new") mine["status"] = theirs["status"];
+    mine["note"] = join_texts(mine["note"], theirs["note"]);
+    const std::string opened = theirs["opened"], added = theirs["added"];
+    const bool later = opened > mine["opened"].get<std::string>();
+    if (!theirs["position"].is_null() && (later || mine["position"].is_null())) mine["position"] = theirs["position"];
+    if (later) mine["opened"] = opened;
+    if (!added.empty() && (mine["added"] == "" || added < mine["added"].get<std::string>())) mine["added"] = added;
+    for (const char* kind : {"bookmarks", "highlights"}) join_notes(mine[kind], theirs[kind]);
+    for (const Json& file : theirs["files"]) {
+        const auto same = std::find_if(mine["files"].begin(), mine["files"].end(), [&](const Json& f) { return f["sha256"] == file["sha256"]; });
+        if (same == mine["files"].end()) {
+            if (is_free(file["sha256"])) mine["files"].push_back(file);
+            continue;
+        }
+        Json& places = (*same)["locations"];
+        for (const Json& place : file["locations"]) {
+            const Location l = location_of(place);
+            if (std::none_of(places.begin(), places.end(), [&](const Json& x) { return location_of(x).same_place(l); })) places.push_back(place);
+        }
+    }
+    for (const auto& [key, value] : theirs.items()) {           // of a newer or another program
+        if (!mine.contains(key) || mine[key].is_null()) mine[key] = value;
+    }
+}
+
+}  // namespace
+
+Library::Taken Library::take(Json card, bool hurry) {
+    std::string id;
+    for (const Json& f : card["files"]) {
+        if (id.empty()) id = find_sha(f["sha256"]);
+    }
+    if (!id.empty()) {
+        bool changed = false;
+        update(
+            id,
+            [&](Json& mine) {
+                const Json before = mine;
+                join_cards(mine, card, [&](const std::string& sha) { return find_sha(sha).empty(); });
+                return changed = mine != before;
+            },
+            hurry);
+        return changed ? Taken::changed : Taken::same;
+    }
+    for (const Json& f : card["files"]) {
+        if (!removed_id(f["sha256"]).empty()) return Taken::removed;
+    }
+    Card fresh{std::move(card)};
+    fresh.data["id"] = free_id(fresh.data["id"]);
+    save(fresh, hurry);
+    if (!hurry) commit();
+    return Taken::fresh;
+}
+
+bool Library::take_removed(Json card) {
+    for (const Json& f : card["files"]) {
+        if (!find_sha(f["sha256"]).empty() || !removed_id(f["sha256"]).empty()) return false;
+    }
+    cards_.add_removed(std::move(card));
+    removed_.reset();
+    return true;
+}
+
+void Library::finish_restore(const Progress& progress) {
+    rows_.clear();
+    removed_.reset();
+    try {
+        drop_index();
+        cards_.finish_restore();
+    } catch (const DiskError&) {            // the program goes on with the library that is there, and so does the next start
+        try {
+            disk_.remove(cards_.restoring_dir() / "ready");
+        } catch (const DiskError&) {        // the first error is the one to tell
+        }
+        open(progress);
+        throw;
+    }
+    open(progress);
 }
 
 }  // namespace dorli

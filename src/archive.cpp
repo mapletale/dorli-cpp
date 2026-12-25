@@ -201,4 +201,46 @@ std::string Zip::read_from(void* opened, std::size_t index) {
     return out;
 }
 
+std::string make_zip(const std::vector<ZipFile>& files, const std::function<void(double)>& progress) {
+    zip_error_t error;
+    zip_error_init(&error);
+    const std::unique_ptr<zip_source_t, decltype(&zip_source_free)> out(zip_source_buffer_create(nullptr, 0, 0, &error), zip_source_free);
+    if (!out) throw ZipError(message(&error));
+    zip_source_keep(out.get());
+    std::unique_ptr<zip_t, decltype(&zip_discard)> archive(zip_open_from_source(out.get(), ZIP_TRUNCATE, &error), zip_discard);
+    if (!archive) {
+        zip_source_free(out.get());
+        throw ZipError(message(&error));
+    }
+    zip_error_fini(&error);
+    for (const ZipFile& f : files) {
+        zip_source_t* data = zip_source_buffer(archive.get(), f.data.data(), f.data.size(), 0);
+        if (!data || zip_file_add(archive.get(), f.name.c_str(), data, ZIP_FL_ENC_UTF_8) < 0) {
+            zip_source_free(data);
+            throw ZipError(zip_strerror(archive.get()));
+        }
+    }
+    if (progress) {
+        const auto tell = [](zip_t*, double part, void* to) { (*static_cast<const std::function<void(double)>*>(to))(part); };
+        zip_register_progress_callback_with_state(archive.get(), 0.02, tell, nullptr,
+                                                  const_cast<std::function<void(double)>*>(&progress));
+    }
+    if (zip_close(archive.get()) != 0) throw ZipError(zip_strerror(archive.get()));
+    static_cast<void>(archive.release());
+    zip_stat_t stat;
+    zip_stat_init(&stat);
+    const auto failed = [&] { return ZipError(zip_error_strerror(zip_source_error(out.get()))); };
+    if (zip_source_stat(out.get(), &stat) != 0 || zip_source_open(out.get()) != 0) throw failed();
+    std::string whole(static_cast<std::size_t>(stat.size), '\0');
+    std::size_t at = 0;
+    while (at < whole.size()) {
+        const zip_int64_t n = zip_source_read(out.get(), whole.data() + at, whole.size() - at);
+        if (n <= 0) break;
+        at += static_cast<std::size_t>(n);
+    }
+    zip_source_close(out.get());
+    if (at != whole.size()) throw failed();
+    return whole;
+}
+
 }  // namespace dorli

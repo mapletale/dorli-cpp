@@ -19,6 +19,7 @@ endif()
 
 option(DORLI_FUZZ "Build the fuzzer of the book formats; needs Clang" OFF)
 option(DORLI_WERROR "Treat warnings as errors" OFF)
+option(DORLI_RELEASE "A program to give away: without -dev in its version, and it needs only the system" OFF)
 
 # utf8proc has a CMake package in vcpkg and only a pkg-config file in Linux distributions.
 find_package(unofficial-utf8proc CONFIG QUIET)
@@ -82,6 +83,7 @@ add_library(dorli_core STATIC
   src/book_markdown.cpp
   src/book_office.cpp
   src/book_text.cpp
+  src/backup.cpp
   src/bookinfo.cpp
   src/books.cpp
   src/card_window.cpp
@@ -95,6 +97,7 @@ add_library(dorli_core STATIC
   src/input.cpp
   src/input_windows.cpp
   src/json.cpp
+  src/keeping.cpp
   src/layout.cpp
   src/library.cpp
   src/notes.cpp
@@ -124,12 +127,15 @@ add_library(dorli_core STATIC
   $<IF:$<PLATFORM_ID:Windows>,src/disk_windows.cpp,src/disk_posix.cpp>
   $<IF:$<PLATFORM_ID:Windows>,src/terminal_windows.cpp,src/terminal_posix.cpp>)
 target_include_directories(dorli_core PUBLIC src)
-target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}-dev")
+target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}$<$<NOT:$<BOOL:${DORLI_RELEASE}>>:-dev>")
 target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json
                       PRIVATE EXPAT::EXPAT SQLite::SQLite3 ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
 
 add_executable(dorli-cpp src/main.cpp src/commands.cpp src/input_test.cpp)
 target_link_libraries(dorli-cpp PRIVATE dorli_core)
+if(DORLI_RELEASE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_link_options(dorli-cpp PRIVATE -static-libstdc++ -static-libgcc)
+endif()
 install(TARGETS dorli-cpp RUNTIME)
 
 if(DORLI_TESTS)
@@ -137,6 +143,7 @@ if(DORLI_TESTS)
   find_package(Catch2 3 CONFIG REQUIRED)
   add_executable(unit_tests
     tests/unit/test_app.cpp
+    tests/unit/test_backup.cpp
     tests/unit/test_books.cpp
     tests/unit/test_cards.cpp
     tests/unit/test_drafts.cpp

@@ -107,6 +107,15 @@ public:
     // False if there is no such removed card, or its book is in the library again.
     bool restore(const std::string& id);
 
+    // A card from another library, see backup.h. What the user has here stays: the card of a book that is here only
+    // fills the gaps, and the notes and tags of both sides are kept. A book that the user has removed stays removed.
+    enum class Taken { fresh, changed, same, removed };
+    Taken take(Json card, bool hurry = false);
+    // The same for the card of a removed book. False if the library knows the book.
+    bool take_removed(Json card);
+    // Puts the library from Cards::restoring_dir() in the place of this one. All the rows are gone.
+    void finish_restore(const Progress& progress = {});
+
     std::string find_sha(const std::string& sha);       // the id of the book, or an empty string
     // The books of which no file is left; all the others have one.
     void set_missing(const std::vector<std::string>& ids);
@@ -117,6 +126,9 @@ public:
     void tick();                // long work calls it after every book: commit() now and then
 
 private:
+    void open(const Progress& progress);
+    std::string removed_id(const std::string& sha);     // of a removed book, or an empty string
+    std::string free_id(const std::string& base) const;
     void open_index();
     void drop_index();
     void sync(const Progress& progress);

@@ -1,0 +1,131 @@
+# Builds the archives with the program and starts it on systems where nothing was installed for it. For a tag like
+# v0.1.0 it also makes a draft of a release, which is then published by hand.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/actions/**
+      - .github/workflows/release.yml
+      - CMakeLists.txt
+      - cmake/**
+      - tests/clean/**
+      - tools/package.py
+      - vcpkg.json
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build for ${{ matrix.system }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-x64, os: ubuntu-22.04, triplet: x64-linux }
+          - { system: linux-arm64, os: ubuntu-22.04-arm, triplet: arm64-linux }
+          - { system: macos-arm64, os: macos-latest, triplet: arm64-osx-13, arch: arm64 }
+          - { system: macos-x64, os: macos-latest, triplet: x64-osx-13, arch: x86_64 }
+          - { system: windows-x64, os: windows-latest, triplet: x64-windows-static }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The tag and the version are the same
+        if: github.ref_type == 'tag'
+        run: '[ "$GITHUB_REF_NAME" = "v$(python tools/package.py --version)" ]'
+      - uses: ./.github/actions/vcpkg
+        with:
+          key: ${{ matrix.os }}-${{ matrix.triplet }}-release
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DDORLI_RELEASE=ON -DDORLI_TESTS=OFF \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_OVERLAY_TRIPLETS="$PWD/cmake/triplets" -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }} \
+            ${{ matrix.arch && format('-DCMAKE_OSX_ARCHITECTURES={0} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0', matrix.arch) || '' }}
+          cmake --build build --config Release --parallel
+      - name: Archive
+        run: |
+          program=build/dorli-cpp
+          if [ "$RUNNER_OS" = Windows ]; then program=build/Release/dorli-cpp.exe; fi
+          python tools/package.py --program $program --libraries build/vcpkg_installed/${{ matrix.triplet }} \
+            --system ${{ matrix.system }} --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.system }}
+          path: dist/*
+          if-no-files-found: error
+
+  check:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Ubuntu 22.04, system: linux-x64, os: ubuntu-latest, image: "ubuntu:22.04" }
+          - { name: Debian 12, system: linux-x64, os: ubuntu-latest, image: "debian:12-slim" }
+          - { name: Fedora, system: linux-x64, os: ubuntu-latest, image: "fedora:latest" }
+          - { name: Ubuntu 22.04 on ARM, system: linux-arm64, os: ubuntu-22.04-arm, image: "ubuntu:22.04" }
+          - { name: macOS on Apple silicon, system: macos-arm64, os: macos-latest }
+          - { name: macOS on Intel, system: macos-x64, os: macos-15-intel }
+          - { name: Windows, system: windows-x64, os: windows-2022 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.system }}
+          path: dist
+      - name: Start the program
+        run: |
+          mkdir program
+          case $(echo dist/*) in
+            *.zip) "$SYSTEMROOT/System32/tar.exe" -xf dist/*.zip -C program ;;   # Git for Windows has no unzip
+            *) tar -xzf dist/*.tar.gz -C program ;;
+          esac
+          folder=$(echo program/*)
+          ls -R "$folder"
+          if [ -n "${{ matrix.image }}" ]; then
+            docker run --rm -v "$PWD:/work:ro" -w /work ${{ matrix.image }} sh tests/clean/check.sh "/work/$folder/dorli-cpp"
+          elif [ "$RUNNER_OS" = Windows ]; then
+            sh tests/clean/check.sh "$PWD/$folder/dorli-cpp.exe"
+          else
+            sh tests/clean/check.sh "$PWD/$folder/dorli-cpp"
+          fi
+
+  release:
+    name: Draft of the release
+    needs: check
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          sha256sum dorli-cpp-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "dorli-cpp ${GITHUB_REF_NAME#v}" \
+            --generate-notes dorli-cpp-* SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

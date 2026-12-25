@@ -66,6 +66,15 @@ A text is kept on the disk while it is typed. If the program or the
 computer stops, the text is offered the next time:
 Library, Unsaved texts
 
+## Backup, and cards from another library
+Library, Back up the cards   one ZIP file with all the cards: notes,
+                 tags, places in books. The books are not in it.
+Library, Bring cards in      from a backup, or from Dornix Library
+Add - what you have here stays, the other cards fill the gaps, notes
+and tags of both sides are kept. It can be repeated at any time.
+Replace - the library becomes the same as the backup.
+Before both, the present library is saved to its folder "backups".
+
 ## Program
 F10, Alt+letter  menu
 View, Language   interface language
@@ -131,6 +140,15 @@ Ctrl+V           вставить из буфера обмена
 компьютер остановится, в следующий раз текст будет предложен снова:
 Библиотека, Несохранённые тексты
 
+## Резервная копия и карточки из другой библиотеки
+Библиотека, Резервная копия карточек   один файл ZIP: все карточки
+                 с заметками, тегами и местом в книгах, но без книг
+Библиотека, Перенести карточки сюда   из копии или из Dornix Library
+Добавить - всё, что есть здесь, останется, другие карточки заполнят
+пробелы, заметки и теги сохранятся с обеих сторон. Можно повторять.
+Заменить - библиотека станет такой, как в копии.
+Перед этим нынешняя библиотека сохраняется в свою папку «backups».
+
 ## Программа
 F10, Alt+буква   меню
 Вид, Язык        язык интерфейса
@@ -195,6 +213,15 @@ Ctrl+V           coller le presse-papiers
 Le texte est gardé sur le disque pendant que vous l'écrivez. Si le
 programme ou l'ordinateur s'arrête, il est proposé la fois suivante :
 Bibliothèque, Textes non enregistrés
+
+## Sauvegarde et fiches d'une autre bibliothèque
+Bibliothèque, Sauvegarder les fiches   un seul fichier ZIP : toutes les
+                 fiches, notes, étiquettes, positions, sans les livres
+Bibliothèque, Importer des fiches   d'une copie ou de Dornix Library
+Ajouter : ce que vous avez ici reste, les autres fiches comblent les
+vides, les notes des deux côtés sont gardées. On peut recommencer.
+Remplacer : la bibliothèque devient celle de la sauvegarde.
+Avant cela, la bibliothèque actuelle va dans son dossier « backups ».
 
 ## Programme
 F10, Alt+lettre  menu

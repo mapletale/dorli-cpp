@@ -111,6 +111,12 @@ private:
     void show_notes(const std::string& id);
     std::optional<Path> ask_path(const std::string& title, const std::string& name);
 
+    // keeping.cpp
+    std::function<bool(std::size_t, std::size_t)> watch(const std::string& title, const std::string& question);
+    void show_unread(const std::vector<std::string>& names);
+    void cmd_backup();
+    void cmd_import();
+
     // app_commands.cpp
     void set_sort(const std::string& key, bool reverse);
     void scan();
@@ -155,6 +161,7 @@ private:
     BookPanel details_;
     Focus focus_ = Focus::list;
     bool running_ = true;
+    bool has_dornix_ = false;       // on this computer
     Path last_folder_;              // where the last file was chosen
     Path save_folder_;              // where the last file was saved
 

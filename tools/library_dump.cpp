@@ -4,6 +4,7 @@
 //     library_dump DATA
 #include <iostream>
 
+#include "backup.h"
 #include "library.h"
 #include "scan.h"
 
@@ -55,6 +56,13 @@ Json answer(Library& library, const Json& command) {
             for (const auto& [key, value] : command["set"].items()) set_card_value(card, key, value);
             return true;
         });
+    }
+    if (what == "backup") return back_up(library, path_of(command["path"].get<std::string>()))->books;
+    if (what == "import" || what == "replace") {
+        OtherLibrary other(path_of(command["path"].get<std::string>()), library);
+        if (what == "replace") return utf8_of(*restore_cards(library, other));
+        const ImportResult r = import_cards(library, other);
+        return {r.fresh, r.changed, r.same, r.removed, r.unread.size()};
     }
     if (what == "find") {
         Json out = Json::array();

@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "app.h"
+#include "backup.h"
 #include "books.h"
 #include "scan.h"
 #include "translation.h"
@@ -98,6 +99,37 @@ int find_command(const std::string& query) {
         if (!row->series.empty()) std::cout << " (" << row->series << (row->number.empty() ? "" : " #" + row->number) << ")";
         std::cout << (row->missing ? " [no file]" : "") << "\n";
     }
+    return 0;
+}
+
+int backup_command(const std::string& file) {
+    Disk disk;
+    Library library(disk, data_dir());
+    const auto result = back_up(library, full_path(path_of(file)));
+    for (const std::string& name : result->unread) std::cerr << shown_path(name) << ": the card cannot be read\n";
+    std::cout << "Books: " << result->books << ", written and checked: " << shown_path(file) << "\n";
+    return result->unread.empty() ? 0 : 1;
+}
+
+int import_command(const std::string& path) {
+    Disk disk;
+    Library library(disk, data_dir());
+    OtherLibrary other(path_of(path), library);
+    const ImportResult result = import_cards(library, other);
+    for (const std::string& id : result.unread) std::cerr << id << ".json: the card is damaged\n";
+    std::cout << "New: " << result.fresh << ", joined with the cards here: " << result.changed << ", the same: " << result.same
+              << ", removed here before: " << result.removed << ", damaged: " << result.unread.size() << "\n";
+    if (!result.saved.empty()) std::cout << "The library as it was: " << shown_path(utf8_of(result.saved)) << "\n";
+    return result.unread.empty() ? 0 : 1;
+}
+
+int restore_command(const std::string& path) {
+    Disk disk;
+    Library library(disk, data_dir());
+    OtherLibrary other(path_of(path), library);
+    const Path saved = *restore_cards(library, other);
+    std::cout << "Books: " << library.rows().size() << "\n";
+    if (!saved.empty()) std::cout << "The library as it was: " << shown_path(utf8_of(saved)) << "\n";
     return 0;
 }
 

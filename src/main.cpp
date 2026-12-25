@@ -23,6 +23,9 @@ constexpr const char* usage =
     "  --scan [FOLDER...]  add these folders to the library and look for books in all its folders\n"
     "  --add FILE...       add single files: books or ZIP archives with books\n"
     "  --find QUERY        show the books that match, for example: --find \"author:tolstoy -status:finished\"\n"
+    "  --backup FILE.zip   save the cards of all the books, with notes, tags and places in the books\n"
+    "  --import PATH       add the cards of a backup, or of a folder with another library, to this library\n"
+    "  --restore PATH      put a backup or another library in the place of this library, which is saved first\n"
     "  --input-test FILE   try the keyboard of this terminal; F2 saves the text into FILE\n";
 
 int run(const std::vector<std::string>& args) {
@@ -36,6 +39,9 @@ int run(const std::vector<std::string>& args) {
         return 0;
     }
     if (args.size() == 2 && args[0] == "--input-test") return dorli::input_test(args[1]);
+    if (args.size() == 2 && args[0] == "--backup") return dorli::backup_command(args[1]);
+    if (args.size() == 2 && args[0] == "--import") return dorli::import_command(args[1]);
+    if (args.size() == 2 && args[0] == "--restore") return dorli::restore_command(args[1]);
     if (args[0] == "--scan") return dorli::scan_command({args.begin() + 1, args.end()});
     if (args.size() > 1 && args[0] == "--add") return dorli::add_command({args.begin() + 1, args.end()});
     if (args.size() == 2 && args[0] == "--find") return dorli::find_command(args[1]);

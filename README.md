@@ -53,6 +53,24 @@ dorli-cpp --scan ~/Books                                    # finds books in fol
 dorli-cpp --find "author:tolstoy year:1860..1870"
 ```
 
+## Backup, and moving from Dornix Library
+
+```sh
+dorli-cpp --backup cards.zip                                # all the cards in one file
+dorli-cpp --import ~/.local/share/dorlib                    # adds the cards of Dornix Library, or of a backup
+dorli-cpp --restore cards.zip                               # puts the backup in the place of the library
+```
+
+The same is in the menu Library. A backup has the cards with notes, tags and places in the books, but not the files of
+the books. Both programs read the backups of each other; what is only in the backup of Dornix Library, such as books and
+dictionaries, is left in it. The library that cards are taken from is only read.
+
+An import keeps what is here: other cards fill the empty fields, and notes and tags of both sides stay. It can be
+repeated at any time, and then takes only what is new. A restore makes the library the same as the backup. Before both, the
+present library is saved to `backups` in the folder with the data.
+
+## Books and data
+
 FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. The files of books are never changed: a card is found
 by the contents of the file, so files can be moved and renamed. The next scan reads only what is new.
 
@@ -104,7 +122,7 @@ Python is needed only for the tests. One of the unit tests presses random keys; 
 Notes point at characters of a book, so the text of a book has to be the same as in Dornix Library, to the character.
 The comparison reads the same books with both programs and shows every difference. It makes random books itself or
 takes files. The other one keeps the same folders with both programs: files come, change, move and go away, cards are
-edited, and the cards, the list and the search have to stay the same. The third one changes the texts of books and
+edited, and the cards, the list and the search have to stay the same; then each program reads a backup made by the other. The third one changes the texts of books and
 looks whether both programs find the notes at the same places.
 
 ```sh

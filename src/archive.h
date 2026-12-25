@@ -1,7 +1,8 @@
-// Reading ZIP archives: books come in them, and some kinds of books are archives themselves.
+// ZIP archives: books come in them, some kinds of books are archives themselves, and a backup is one.
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -66,5 +67,11 @@ private:
     std::map<Text, std::size_t> index_;
     std::size_t left_;
 };
+
+struct ZipFile {
+    std::string name, data;
+};
+// A new archive with these files, in memory. progress: the part that is done, from 0 to 1. Throws ZipError.
+std::string make_zip(const std::vector<ZipFile>& files, const std::function<void(double)>& progress = {});
 
 }  // namespace dorli

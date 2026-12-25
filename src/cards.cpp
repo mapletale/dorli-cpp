@@ -102,13 +102,6 @@ bool mend_note(Json& n, bool bookmark, bool& changed) {
     return true;
 }
 
-bool is_id(std::string_view id) {
-    // It becomes the name of a file.
-    return !id.empty() && id.size() <= 100 && std::all_of(id.begin(), id.end(), [](char c) {
-        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_';
-    });
-}
-
 Path prepared(Disk& disk, const Path& root) {
     disk.make_dirs(root);
     return root / "open.lock";
@@ -195,8 +188,28 @@ bool mend(Json& data) {
     return changed;
 }
 
+bool is_id(std::string_view id) {
+    // It becomes the name of a file.
+    return !id.empty() && id.size() <= 100 && std::all_of(id.begin(), id.end(), [](char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_';
+    });
+}
+
 Cards::Cards(Disk& disk, Path root) try : disk_(disk), root_(std::move(root)), lock_(prepared(disk, root_)) {
+    finish_restore();
     disk_.make_dirs(root_ / "books");
+    load_library();
+    for (const char* folder : {"books", "removed", "previous", "drafts"}) {
+        for (const Path& name : list_files(root_ / folder)) {
+            if (is_leftover(name)) disk_.remove(root_ / folder / name);
+        }
+    }
+} catch (const DiskError& e) {
+    if (FolderLock::busy(e)) throw LibraryError("the library is already open in another window");
+    throw;
+}
+
+void Cards::load_library() {
     const Path file = root_ / "library.json";
     if (!std::filesystem::exists(file)) {
         save_library({{"format", card_format}, {"folders", Json::array()}});
@@ -210,14 +223,48 @@ Cards::Cards(Disk& disk, Path root) try : disk_(disk), root_(std::move(root)), l
         }
         library_ = std::move(*data);
     }
-    for (const char* folder : {"books", "removed", "previous", "drafts"}) {
-        for (const Path& name : list_files(root_ / folder)) {
-            if (is_leftover(name)) disk_.remove(root_ / folder / name);
+}
+
+void Cards::finish_restore() {
+    const Path staged = restoring_dir(), ready = staged / "ready";
+    if (!file_exists(ready)) return;
+    std::vector<std::pair<Path, Path>> moved;
+    const auto move = [&](const Path& from, const Path& to) {
+        disk_.replace(from, to);
+        moved.emplace_back(from, to);
+    };
+    const auto put_aside = [&](const char* name) {
+        if (!file_exists(root_ / name)) return;
+        Path aside = staged / ("old-" + std::string(name));
+        for (int n = 2; file_exists(aside); ++n) aside = staged / ("old-" + std::string(name) + "-" + std::to_string(n));
+        move(root_ / name, aside);
+    };
+    try {
+        put_aside("previous");              // of the cards that go away
+        for (const char* name : {"books", "removed"}) {
+            if (!file_exists(staged / name)) continue;          // it is in its place already
+            put_aside(name);
+            move(staged / name, root_ / name);
         }
+        if (file_exists(staged / "library.json")) move(staged / "library.json", root_ / "library.json");
+        disk_.sync_dir(root_);
+    } catch (const DiskError&) {
+        for (auto i = moved.rbegin(); i != moved.rend(); ++i) disk_.replace(i->second, i->first);
+        disk_.remove(ready);
+        throw;
     }
-} catch (const DiskError& e) {
-    if (FolderLock::busy(e)) throw LibraryError("the library is already open in another window");
-    throw;
+    load_library();
+    disk_.remove(ready);
+    std::error_code e;
+    std::filesystem::remove_all(staged, e);
+}
+
+void Cards::add_removed(Json card) {
+    const std::string base = card["id"];
+    std::string id = base;
+    for (int n = 2; file_exists(file("removed", id)); ++n) id = base + "-" + std::to_string(n);
+    card["id"] = id;
+    write_atomic(disk_, file("removed", id), dump_json(card));
 }
 
 void Cards::save_library(const Json& library) {

@@ -205,7 +205,7 @@ void Xml::parse(TextView text) {
         const bool final = at + part.size() == bytes.size();
         if (XML_Parse(parser.get(), part.data(), static_cast<int>(part.size()), final) != XML_STATUS_OK) {
             const std::string why = !b.error.empty() ? b.error : XML_ErrorString(XML_GetErrorCode(parser.get()));
-            throw XmlError(why + ": line " + std::to_string(XML_GetCurrentLineNumber(parser.get())));
+            throw XmlError(why);
         }
         if (final) break;
     }

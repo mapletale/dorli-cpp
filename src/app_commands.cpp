@@ -6,6 +6,7 @@
 #include "books.h"
 #include "card_window.h"
 #include "help.h"
+#include "notes.h"
 #include "sha256.h"
 #include "text.h"
 #include "translation.h"
@@ -25,13 +26,6 @@ constexpr Sort sorts[] = {{"author", to_translate("Author")},     {"title", to_t
                           {"added", to_translate("Date added")},  {"opened", to_translate("Last opened")}};
 const std::vector<std::string> statuses = {"new", "reading", "finished", "paused"};
 
-// Why a file cannot be read, in the language of the interface.
-std::string reason(const std::string& text) {
-    constexpr std::string_view damaged = "damaged file: ";
-    if (text.starts_with(damaged)) return filled(tr("damaged file: %s"), {tr(text.substr(damaged.size()))});
-    return tr(text);
-}
-
 std::string name_of(const std::string& authors, const std::string& title) {
     return (authors.empty() ? "" : authors + " - ") + title;
 }
@@ -39,6 +33,12 @@ std::string name_of(const std::string& authors, const std::string& title) {
 std::string one_line(std::string_view text) { return to_utf8(join(split_words(from_utf8(text)), U" ")); }
 
 }  // namespace
+
+std::string reason_text(const std::string& text) {
+    constexpr std::string_view damaged = "damaged file: ";
+    if (text.starts_with(damaged)) return filled(tr("damaged file: %s"), {tr(text.substr(damaged.size()))});
+    return tr(text);
+}
 
 // ---------------------------------------------------------------- finding books
 void App::cmd_scan() {
@@ -136,7 +136,7 @@ void App::show_problems(const std::vector<Scanner::Problem>& problems) {
     if (problems.empty()) return;
     std::string text;
     for (const auto& p : problems) {
-        text += (text.empty() ? "" : "\n") + std::string("## ") + clipped_left(printable(p.path), ui.width() - 10) + "\n   " + reason(p.reason);
+        text += (text.empty() ? "" : "\n") + std::string("## ") + clipped_left(printable(p.path), ui.width() - 10) + "\n   " + reason_text(p.reason);
     }
     ui.view_text(filled(tr("Could not be read: %d"), {problems.size()}), text);
 }
@@ -153,7 +153,7 @@ void App::add_file(const Path& path) {
     try {
         scanner.add_file(path);
     } catch (const BookError& e) {
-        ui.message(tr("Add a book"), printable(utf8_of(path)) + "\n" + reason(e.what()), true);
+        ui.message(tr("Add a book"), printable(utf8_of(path)) + "\n" + reason_text(e.what()), true);
         return;
     }
     ask_changed(scanner);
@@ -216,7 +216,7 @@ void App::cmd_locate() {
             }
         }
     } catch (const BookError& e) {
-        ui.message(title, printable(name) + "\n" + reason(e.what()), true);
+        ui.message(title, printable(name) + "\n" + reason_text(e.what()), true);
     }
     reload(id);
 }
@@ -533,6 +533,7 @@ void App::cmd_drafts() {
     std::vector<Ui::Item> items;
     const auto ids_of = [](const SavedDraft& d) {
         std::vector<std::string> out;
+        if (const auto book = d.place.find("book"); book != d.place.end() && book->is_string()) return std::vector<std::string>{*book};
         const auto ids = d.place.find("books");
         if (ids != d.place.end() && ids->is_array()) {
             for (const Json& id : *ids) {
@@ -545,7 +546,7 @@ void App::cmd_drafts() {
     for (const SavedDraft& d : saved_drafts(library.cards().drafts_dir())) {
         const auto ids = ids_of(d);
         const std::string field = d.place.value("field", "");
-        std::string about = field.empty() ? "" : field_title(field);
+        std::string about = !field.empty() ? field_title(field) : d.place.contains("note") ? tr("Comment") : "";
         if (ids.size() == 1 && is_here(ids[0])) about = library.rows().at(ids[0]).title + ", " + about;
         items.push_back({d.time.substr(0, 10) + "  " + about + ": " + clipped(one_line(d.text), 60)});
         found.push_back(d);
@@ -565,7 +566,17 @@ void App::cmd_drafts() {
         CardWindow(*this, ids).edit(field);
         return;
     }
-    // Its book is no longer in the library.
+    if (ids.size() == 1 && is_here(ids[0]) && d.place.contains("note")) {
+        const Json& note = d.place["note"];
+        const auto card = library.get(ids[0]);
+        const Json* known = card && note.is_string() ? find_note(*card, note) : nullptr;
+        if (known || is_note(note)) {
+            const Json now = known ? *known : note;
+            edit_note(ids[0], now, is_bookmark(now) ? tr("Bookmark") : tr("Comment"));
+            return reload(ids[0]);
+        }
+    }
+    // Its book or its note is no longer in the library.
     const int what = ui.ask(title, clipped(d.text, 1000), {to_translate("&Copy"), to_translate("&Delete it"), to_translate("&Later")});
     if (what == 0) say(ui.copy(d.text) ? tr("Copied") : tr("The clipboard cannot be used"));
     if (what == 1) disk_.remove(d.file);

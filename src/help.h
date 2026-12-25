@@ -6,5 +6,6 @@
 namespace dorli {
 
 std::string help_text();
+std::string help_about_reading();       // only the parts about it
 
 }  // namespace dorli

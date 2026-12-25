@@ -16,6 +16,9 @@
 
 namespace dorli {
 
+// Why a file cannot be read, in the language of the interface.
+std::string reason_text(const std::string& text);
+
 class App {
 public:
     // colors: see terminal_colors().
@@ -48,6 +51,25 @@ public:
     void open_card();
     void show_help();
     void draw();
+    // One line at the bottom of the window, until the next key.
+    void say(const std::string& text, bool error = false);
+    const std::string& said() const { return message_; }
+    void forget_said() { message_.clear(); }
+    void save_settings();
+    // Nothing that goes wrong in the action closes the program: the user is told.
+    void guarded(const std::function<void()>& action);
+
+    // ---------------------------------------------------------- reading and notes, see reading.cpp
+    // Opens the book where the reading stopped, or at one of its notes.
+    void read(const std::string& id, const std::optional<Json>& note = std::nullopt);
+    // The name of a bookmark or the comment of a highlight. note: from the card, or a new one that is saved with its
+    // text. Returns false if the user has left it as it was.
+    bool edit_note(const std::string& id, const Json& note, const std::string& title);
+    void edit_field(const std::string& id, const std::string& field);
+    std::optional<std::string> ask_color(const std::string& now);
+    // Notes of several books as Markdown. chosen: only these notes, in this order.
+    using BookNote = std::pair<std::string, Json>;
+    void export_notes(const std::vector<std::string>& ids, const std::vector<BookNote>* chosen = nullptr);
 
 private:
     enum class Focus { list, browser, details };
@@ -67,13 +89,10 @@ private:
 
     // app.cpp: the window itself
     void open_paths(const std::vector<std::string>& paths);
-    void guarded(const std::function<void()>& action);
     void handle(const Event& e);
     void on_mouse(const Event& e);
     void reload(std::string select = "");
     void filter(const std::string& select);
-    void say(const std::string& text, bool error = false);
-    void save_settings();
     std::vector<std::string> targets() const;       // the marked books, or the selected one
     std::pair<int, int> panels(int w) const;
     void draw_menu_bar(int w);
@@ -89,6 +108,9 @@ private:
     static const std::vector<Menu>& menus();
     static std::string key_of(const std::string& command);
 
+    void show_notes(const std::string& id);
+    std::optional<Path> ask_path(const std::string& title, const std::string& name);
+
     // app_commands.cpp
     void set_sort(const std::string& key, bool reverse);
     void scan();
@@ -103,6 +125,11 @@ private:
     void cmd_all_tags();
     void cmd_about();
     void cmd_about_book();
+    void cmd_all_notes();
+    void cmd_export();
+    void cmd_notes();
+    void cmd_read();
+    void cmd_recent();
     void cmd_drafts();
     void cmd_folders();
     void cmd_language();
@@ -129,6 +156,7 @@ private:
     Focus focus_ = Focus::list;
     bool running_ = true;
     Path last_folder_;              // where the last file was chosen
+    Path save_folder_;              // where the last file was saved
 
     std::string query_;
     std::set<std::string> marks_;

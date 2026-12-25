@@ -103,6 +103,11 @@ public:
     std::optional<Event> poll();
     // Read before anything from the terminal.
     void push(Event e) { pushed_.push_back(std::move(e)); }
+    // Work for the time when the user does nothing, also under a dialog. Later work takes the place of the earlier one.
+    void do_later(std::chrono::milliseconds delay, std::function<void()> work) {
+        later_ = {std::chrono::steady_clock::now() + delay, std::move(work)};
+    }
+    void forget_later() { later_.reset(); }
     static bool clicked(const Event& e) {
         return e.type == Event::Type::mouse && e.mouse.button == 0 && e.mouse.pressed && !e.mouse.moved;
     }
@@ -134,7 +139,8 @@ public:
     // The same for a text of many lines.
     void edit_text(const std::string& title, const std::string& text, const Json& place,
                    const std::function<void(const std::string&)>& save);
-    void view_text(const std::string& title, const std::string& text);
+    // go: a letter that closes the window too; returns true if it was pressed.
+    bool view_text(const std::string& title, const std::string& text, const std::string& hint = "", const std::string& go = "");
     void progress(const std::string& title, const std::string& what, std::size_t done, std::size_t total);
     // accept tells which files are listed. folders: a folder is chosen.
     std::optional<Path> choose_file(const std::string& title, const Path& start, bool folders,
@@ -143,7 +149,7 @@ public:
     // Copies to the clipboard of the system, or asks the terminal to do it.
     bool copy(const std::string& text);
 
-    Path top_folder;        // choose_file() does not leave this folder; empty: the whole disk
+    Path top_folder;        // files are chosen and saved only inside of it; empty: the whole disk
 
 private:
     std::optional<Event> next(int timeout);
@@ -155,6 +161,11 @@ private:
     Path drafts_;
     std::function<void()> background_;
     std::vector<Event> pushed_;
+    struct Later {
+        std::chrono::steady_clock::time_point time;
+        std::function<void()> work;
+    };
+    std::optional<Later> later_;
     Draft* draft_ = nullptr;            // written while the user thinks
     std::chrono::steady_clock::time_point clicked_{};
     std::string clicked_place_;

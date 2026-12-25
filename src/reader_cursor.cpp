@@ -243,6 +243,7 @@ void Reader::menu() {
     const auto note = note_here();
     const std::string last = app_.settings.highlight;
     std::vector<std::pair<std::string, std::function<void()>>> all;
+    all.reserve(8);
     if (note) {
         all.emplace_back(note->value("comment", "").empty() ? tr("Add a comment") : tr("Edit the comment"), [this] { comment(); });
         all.emplace_back(tr("Another color..."), [this] { choose_color(); });

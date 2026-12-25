@@ -85,6 +85,11 @@ void Screen::fill(int x, int y, int width, Style style, std::string_view what) {
     for (int i = std::max(0, x); i < std::min(width_, x + width); ++i) set(i, y, std::string(what), 1, style);
 }
 
+void Screen::tint(int x, int y, int width, Style style) {
+    if (y < 0 || y >= height_) return;
+    for (int i = std::max(0, x); i < std::min(width_, x + width); ++i) cells_[index(i, y)].style = style;
+}
+
 void Screen::frame(int x, int y, int width, int height, std::string_view title, Style style) {
     if (width < 2 || height < 2) return;
     for (int i = 0; i < height; ++i) {

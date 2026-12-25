@@ -17,6 +17,8 @@ using TextView = std::u32string_view;
 Text from_utf8(std::string_view text);
 std::string to_utf8(TextView text);
 Text ascii(std::string_view text);
+// Such bytes are shown as "?".
+std::string printable(std::string_view text);
 
 bool is_space(char32_t c);
 bool is_alpha(char32_t c);

@@ -76,6 +76,38 @@ BookFile read_book(const Path& path, const std::string& member) {
     throw BookError("the book is no longer in the archive");
 }
 
+BookInfo read_facts(const Path& path, const std::string& member, const BookFile& book) {
+    BookInfo info = read_info(book.name, book.data);
+    if (!member.empty()) return info;
+    if (const Path more = sidecar_path(path); !more.empty()) {
+        try {
+            if (file_stamp(more).size <= 1 << 22) add_sidecar(read_file(more), info);
+        } catch (const DiskError&) {        // the book itself has been read
+        }
+    }
+    return info;
+}
+
+void each_book(const Path& path, const std::function<bool(const std::string&, const BookFile&)>& visit) {
+    if (!is_archive(utf8_of(path))) {
+        visit("", read_book(path));
+        return;
+    }
+    try {
+        Zip zip(Zip::OnDisk{path});
+        for (const Zip::Item& item : books_of(zip.items(), true)) {
+            std::optional<std::string> data;
+            try {
+                data = zip.read_item(item);
+            } catch (const ZipError&) {
+            }
+            if (data && visit(item.member, {item.name, std::move(*data)})) return;
+        }
+    } catch (const ZipError& e) {
+        throw BookError(std::string("damaged file: ") + e.what());
+    }
+}
+
 // ---------------------------------------------------------------- folders
 void Scanner::walk(const Path& folder, bool texts, std::vector<Folder>& files, std::set<std::string>& seen, const Watch& watch) {
     std::error_code e;
@@ -289,15 +321,7 @@ bool Scanner::read_one(const std::string& path, const std::string& member, const
     if (owner.empty() && !by_hand_ && removed_shas_.contains(sha)) return false;    // the user has taken it out
     BookInfo info;
     if (owner.empty()) {
-        info = read_info(name, data);
-        if (member.empty()) {
-            if (const Path more = sidecar_path(path_of(path)); !more.empty()) {
-                try {
-                    if (file_stamp(more).size <= 1 << 22) add_sidecar(read_file(more), info);
-                } catch (const DiskError&) {        // the book itself has been read
-                }
-            }
-        }
+        info = read_facts(path_of(path), member, {name, data});
     }
     if (!old.id.empty() && old.sha != sha) {
         if (const auto card = library_.get(old.id)) {

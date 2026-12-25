@@ -1,9 +1,13 @@
 #include "commands.h"
 
+#include <csignal>
 #include <iostream>
+#include <optional>
 
+#include "app.h"
 #include "books.h"
 #include "scan.h"
+#include "translation.h"
 
 namespace dorli {
 
@@ -29,6 +33,28 @@ int report(const Scanner& scanner) {
 }
 
 }  // namespace
+
+int open_windows(const std::vector<std::string>& paths) {
+    const Path file = settings_file();
+    set_language(Settings::load(file).language);
+#ifndef _WIN32
+    std::signal(SIGPIPE, SIG_IGN);          // a clipboard program may end before it has read everything
+#endif
+    Disk disk;
+    std::optional<Library> library;
+    try {
+        library.emplace(disk, data_dir(), [](std::size_t done, std::size_t total) {
+            if (total > 500) std::cerr << "\r" << filled(tr("Building the list of books: %d of %d"), {done, total}) << std::flush;
+        });
+    } catch (const LibraryError& e) {
+        std::cerr << "dorli-cpp: " << tr(e.what()) << "\n";
+        return 1;
+    }
+    Terminal terminal;
+    SystemDesktop desktop;
+    App(terminal, desktop, disk, *library, file, terminal_colors()).run(paths);
+    return 0;
+}
 
 int scan_command(const std::vector<std::string>& folders) {
     Disk disk;

@@ -133,4 +133,13 @@ FolderLock::FolderLock(const Path& path) : impl_(std::make_unique<Impl>(path)) {
 
 FolderLock::~FolderLock() = default;
 
+std::vector<Path> drives() {
+    std::vector<Path> out;
+    const DWORD bits = GetLogicalDrives();
+    for (int i = 0; i < 26; ++i) {
+        if (bits & (1U << i)) out.emplace_back(std::wstring{static_cast<wchar_t>(L'A' + i), L':', L'\\'});
+    }
+    return out;
+}
+
 }  // namespace dorli

@@ -79,6 +79,12 @@ std::string utf8_of(const Path& path);
 // The whole path without "." and "..", and without a separator at the end.
 Path full_path(const Path& path);
 
+// A variable of the environment that holds a path; empty if there is none.
+Path environment(const char* name);
+Path home_dir();
+// "C:\\", "D:\\"; empty in the systems without drives.
+std::vector<Path> drives();
+
 // The folder with the library: DORLI_DATA, or the usual place of the system.
 Path data_dir();
 

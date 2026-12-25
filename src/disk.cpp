@@ -16,22 +16,6 @@ namespace dorli {
 
 namespace {
 
-Path environment(const char* name) {
-#ifdef _WIN32
-    const std::string narrow(name);
-    const std::wstring wide(narrow.begin(), narrow.end());
-    wchar_t* value = nullptr;
-    std::size_t size = 0;
-    if (_wdupenv_s(&value, &size, wide.c_str()) != 0 || value == nullptr) return {};
-    Path out(value);
-    std::free(value);
-    return out;
-#else
-    const char* value = std::getenv(name);
-    return value ? Path(value) : Path();
-#endif
-}
-
 int process_id() {
 #ifdef _WIN32
     return _getpid();
@@ -162,15 +146,39 @@ void write_atomic(Disk& disk, const Path& path, std::string_view data, bool dura
 
 bool is_leftover(const Path& path) { return path.extension() == ".tmp"; }
 
+Path environment(const char* name) {
+#ifdef _WIN32
+    const std::string narrow(name);
+    const std::wstring wide(narrow.begin(), narrow.end());
+    wchar_t* value = nullptr;
+    std::size_t size = 0;
+    if (_wdupenv_s(&value, &size, wide.c_str()) != 0 || value == nullptr) return {};
+    Path out(value);
+    std::free(value);
+    return out;
+#else
+    const char* value = std::getenv(name);
+    return value ? Path(value) : Path();
+#endif
+}
+
+Path home_dir() {
+#ifdef _WIN32
+    return environment("USERPROFILE");
+#else
+    return environment("HOME");
+#endif
+}
+
 Path data_dir() {
     if (Path p = environment("DORLI_DATA"); !p.empty()) return std::filesystem::absolute(p);
 #ifdef _WIN32
     Path base = environment("APPDATA");
-    if (base.empty()) base = environment("USERPROFILE");
+    if (base.empty()) base = home_dir();
     return base / "dorlib-cpp" / "library";
 #else
     Path base = environment("XDG_DATA_HOME");
-    if (base.empty()) base = environment("HOME") / ".local" / "share";
+    if (base.empty()) base = home_dir() / ".local" / "share";
     return base / "dorlib-cpp";
 #endif
 }

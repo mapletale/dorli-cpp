@@ -46,15 +46,6 @@ std::string joined(const std::vector<std::string>& parts, std::string_view betwe
     return out;
 }
 
-// Bytes of a file name that are not text cannot be shown.
-std::string plain(std::string_view text) {
-    Text out = from_utf8(text);
-    for (char32_t& c : out) {
-        if (c >= 0xD800 && c < 0xE000) c = U'?';
-    }
-    return to_utf8(out);
-}
-
 std::string file_name(const std::string& path) {
 #ifdef _WIN32
     const std::size_t slash = path.find_last_of("/\\");
@@ -67,26 +58,6 @@ std::string file_name(const std::string& path) {
 std::string text_of(const Json& data, const char* key) {
     const auto i = data.find(key);
     return i != data.end() && i->is_string() ? i->get<std::string>() : std::string();
-}
-
-double percent_of(const Json& card) {
-    const Json& place = card["position"];
-    if (!place.is_object() || !place.contains("percent") || !place["percent"].is_number()) return 0;
-    const double n = place["percent"].get<double>();
-    return std::isnan(n) ? 0 : std::clamp(n, 0.0, 100.0);
-}
-
-std::string sort_name(const Json& card) {
-    std::vector<std::string> names;
-    if (card["edits"].contains("authors")) {
-        for (const auto& a : card_list(card, "authors")) names.push_back(surname_first(a));
-    } else {
-        const Json& meta = card["meta"];
-        for (const char* key : {"sort", "authors"}) {
-            if (names.empty() && meta.contains(key) && meta[key].is_array()) names = meta[key].get<std::vector<std::string>>();
-        }
-    }
-    return joined(names, ", ");
 }
 
 // 8, 8.0, "8/10", "12+" and "12-15 years" -> the first number, or nothing if it is out of the range.
@@ -114,18 +85,18 @@ std::optional<int> opinion(const Json& data, const char* key, int low, int high)
 Row row_of(const Json& card) {
     Row r;
     r.id = card["id"];
-    r.title = plain(card_text(card, "title"));
-    r.authors = plain(joined(card_list(card, "authors"), ", "));
-    r.sort = plain(sort_name(card));
-    r.series = plain(card_text(card, "series"));
-    r.number = plain(card_text(card, "number"));
-    r.year = plain(card_text(card, "year"));
-    r.format = plain(text_of(card["files"][0], "type"));
-    r.percent = percent_of(card);
-    r.status = plain(text_of(card, "status"));
+    r.title = printable(card_text(card, "title"));
+    r.authors = printable(joined(card_list(card, "authors"), ", "));
+    r.sort = printable(sort_name(card));
+    r.series = printable(card_text(card, "series"));
+    r.number = printable(card_text(card, "number"));
+    r.year = printable(card_text(card, "year"));
+    r.format = printable(text_of(card["files"][0], "type"));
+    r.percent = percent_read(card);
+    r.status = printable(text_of(card, "status"));
     r.rating = card["rating"].get<int>();
-    r.added = plain(text_of(card, "added"));
-    r.opened = plain(text_of(card, "opened"));
+    r.added = printable(text_of(card, "added"));
+    r.opened = printable(text_of(card, "opened"));
     std::vector<std::string> names;
     for (const Json& f : card["files"]) {
         if (const auto drm = f.find("drm"); drm != f.end() && drm->is_boolean() && drm->get<bool>()) r.drm = true;
@@ -134,16 +105,16 @@ Row row_of(const Json& card) {
             names.push_back(file_name(at.member.empty() ? at.path : at.member));
         }
     }
-    r.files = plain(joined(names, "\n"));
+    r.files = printable(joined(names, "\n"));
     const auto tags = card_list(card, "tags"), genres = card_list(card, "genres");
-    r.tags = plain(joined(tags, "\n"));
-    r.genres = plain(joined(genres, "\n"));
-    r.search = fold(plain(r.title + "\n" + r.authors + "\n" + r.series + "\n" + joined(tags, " ") + "\n" +
+    r.tags = printable(joined(tags, "\n"));
+    r.genres = printable(joined(genres, "\n"));
+    r.search = fold(printable(r.title + "\n" + r.authors + "\n" + r.series + "\n" + joined(tags, " ") + "\n" +
                           joined(genres, " ") + "\n" + r.files));
-    r.lang = plain(card_text(card, "lang"));
-    r.publisher = plain(card_text(card, "publisher"));
-    r.isbn = plain(card_text(card, "isbn"));
-    r.note = plain(text_of(card, "note"));
+    r.lang = printable(card_text(card, "lang"));
+    r.publisher = printable(card_text(card, "publisher"));
+    r.isbn = printable(card_text(card, "isbn"));
+    r.note = printable(text_of(card, "note"));
     std::vector<std::string> comments;
     for (const Json& n : card["bookmarks"]) comments.push_back(text_of(n, "name") + "\n" + text_of(n["place"], "exact"));
     for (const Json& n : card["highlights"]) {
@@ -152,7 +123,7 @@ Row row_of(const Json& card) {
         comments.push_back(text_of(n, "comment") + "\n" + joined(parts, "\n"));
     }
     r.notes = static_cast<int>(comments.size());
-    r.comments = plain(joined(comments, "\n"));
+    r.comments = printable(joined(comments, "\n"));
     if (const auto a = card.find("assessment"); a != card.end() && a->is_object()) {
         r.ai = opinion(*a, "score", 1, 10).value_or(0);
         r.fame = opinion(*a, "fame", 1, 5).value_or(0);
@@ -263,6 +234,56 @@ void set_card_value(Json& card, const std::string& field, const Json& value) {
     } else {
         card["edits"][field] = value;
     }
+}
+
+std::string sort_name(const Json& card) {
+    std::vector<std::string> names;
+    if (card["edits"].contains("authors")) {
+        for (const auto& a : card_list(card, "authors")) names.push_back(surname_first(a));
+    } else {
+        const Json& meta = card["meta"];
+        for (const char* key : {"sort", "authors"}) {
+            if (names.empty() && meta.contains(key) && meta[key].is_array()) names = meta[key].get<std::vector<std::string>>();
+        }
+    }
+    return joined(names, ", ");
+}
+
+double percent_read(const Json& card) {
+    const Json& place = card["position"];
+    if (!place.is_object() || !place.contains("percent") || !place["percent"].is_number()) return 0;
+    const double n = place["percent"].get<double>();
+    return std::isnan(n) ? 0 : std::clamp(n, 0.0, 100.0);
+}
+
+bool is_edited(const Json& card, const std::string& field) { return card["edits"].contains(field); }
+
+std::vector<Location> locations_of(const Json& card) {
+    std::vector<Location> out;
+    for (const Json& f : card["files"]) {
+        for (const Json& l : f["locations"]) out.push_back(location_of(l));
+    }
+    return out;
+}
+
+bool rename_tag(Json& card, const std::string& tag, const std::string& name) {
+    const auto old = card_list(card, "tags");
+    std::vector<std::string> tags;
+    for (const std::string& t : old) {
+        const std::string& now = t == tag ? name : t;
+        if (!now.empty() && std::find(tags.begin(), tags.end(), now) == tags.end()) tags.push_back(now);
+    }
+    if (tags == old) return false;
+    card["tags"] = tags;
+    return true;
+}
+
+bool add_tag(Json& card, const std::string& tag) {
+    auto tags = card_list(card, "tags");
+    if (std::find(tags.begin(), tags.end(), tag) != tags.end()) return false;
+    tags.push_back(tag);
+    card["tags"] = tags;
+    return true;
 }
 
 // ---------------------------------------------------------------- opening
@@ -378,6 +399,48 @@ void Library::load() {
         std::string id = r.id;
         rows_.insert_or_assign(rows_.end(), std::move(id), std::move(r));
     }
+}
+
+// ---------------------------------------------------------------- saved searches
+std::vector<Library::Virtual> Library::virtual_libraries() const {
+    std::vector<Virtual> out;
+    const auto found = cards_.library().find("virtual");
+    if (found == cards_.library().end() || !found->is_array()) return out;
+    for (const Json& v : *found) {
+        const std::string name = v.is_object() ? text_of(v, "name") : "";
+        if (!name.empty() && v.contains("query") && v["query"].is_string()) out.push_back({name, v["query"]});
+    }
+    return out;
+}
+
+void Library::set_virtual(const Virtual& fresh, const std::string& old) {
+    Json out = Json::array();
+    bool placed = false;
+    const auto place = [&] {
+        if (!placed) out.push_back({{"name", fresh.name}, {"query", fresh.query}});
+        placed = true;
+    };
+    for (const Virtual& v : virtual_libraries()) {
+        if (v.name == fresh.name || (!old.empty() && v.name == old)) {
+            place();
+        } else {
+            out.push_back({{"name", v.name}, {"query", v.query}});
+        }
+    }
+    place();
+    Json data = cards_.library();
+    data["virtual"] = std::move(out);
+    cards_.save_library(data);
+}
+
+void Library::drop_virtual(const std::string& name) {
+    Json out = Json::array();
+    for (const Virtual& v : virtual_libraries()) {
+        if (v.name != name) out.push_back({{"name", v.name}, {"query", v.query}});
+    }
+    Json data = cards_.library();
+    data["virtual"] = std::move(out);
+    cards_.save_library(data);
 }
 
 // ---------------------------------------------------------------- the index
@@ -556,7 +619,7 @@ Library::AddResult Library::add(const BookInfo& info, const std::string& sha, st
 
 Json Library::update(const std::string& id, const std::function<bool(Json&)>& change, bool hurry) {
     auto card = cards_.get(id);
-    if (!card) throw LibraryError("the card cannot be read: " + utf8_of(cards_.card_file(id)));
+    if (!card) throw LibraryError("the card cannot be read");
     if (change(card->data)) {
         save(*card, hurry);
         if (!hurry) commit();
@@ -580,6 +643,18 @@ void Library::replace_contents(const std::string& id, const std::string& old_sha
         card["meta"] = meta_of(info);
         return true;
     });
+}
+
+void Library::refresh(const std::string& id, const BookInfo& info, bool hurry) {
+    update(
+        id,
+        [&](Json& card) {
+            card["meta"] = meta_of(info);
+            for (const std::string& t : info.tags) add_tag(card, t);
+            if (card["rating"] == 0) card["rating"] = info.rating;
+            return true;
+        },
+        hurry);
 }
 
 void Library::remove(const std::string& id) {

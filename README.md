@@ -3,14 +3,41 @@
 A book library and reader for the terminal: the C++ version of
 [Dornix Library](https://github.com/mapletale/dornix-library). Linux, macOS and Windows.
 
-It is at the beginning: there is no window with the library and no reader yet. The first version will have both, with
-highlights and comments, all of it offline. The cards of the books have the same format as those of Dornix Library.
+The library works: finding books, the list, the cards, tags and virtual libraries. The reader, with highlights and
+comments, is the next step; until then Enter opens the card. All of it works offline. The cards of the books have the
+same format as those of Dornix Library.
 
-The library itself is ready and works from the command line:
+```sh
+dorli-cpp                                                   # the library
+dorli-cpp ~/Books                                           # the same, after a scan of the folder
+```
+
+Type to filter the list: words, `"phrases"`, `author:tolstoy`, `year:1860..1870`, `-not`, `OR`, `(brackets)`,
+`tag:none`, `rating:>=4`. The most used keys:
+
+| Key | What it does |
+| --- | --- |
+| F1 | help, F10 the menu |
+| F2, F3 | scan folders, add one book |
+| F4 | the card: every field can be changed, `F` shows the books with the same value |
+| F5, F6, F7 | sorting, status, rating |
+| F8 | remove from the library; the file stays, and the book can be restored |
+| Ins, Ctrl+A | mark books: the card, status, rating and tags then change in all of them |
+| Ctrl+T, Ctrl+L | tags, virtual libraries |
+| Tab | to the panels at the sides of the list |
+| Alt+X | exit |
+
+The mouse works too. The interface is in English, Russian and French, and letter commands work in the Russian layout.
+
+What you type is safe: every text is kept as a draft while it is typed. If the terminal is closed or the
+program is killed, the text is offered back at the next start and waits in Library, Unsaved texts. If it cannot be
+saved, for example because the disk is full, the window stays open with the text.
+
+The same without the windows:
 
 ```sh
 dorli-cpp --scan ~/Books                                    # finds books in folders and ZIP archives
-dorli-cpp --find "author:tolstoy year:1860..1870"           # words, "phrases", -not, OR, (brackets), tag:none, rating:>=4
+dorli-cpp --find "author:tolstoy year:1860..1870"
 ```
 
 FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. The files of books are never changed: a card is found
@@ -53,12 +80,13 @@ cmake --build build
 ## Tests
 
 ```sh
-ctest --test-dir build --output-on-failure                  # parts of the program
+ctest --test-dir build --output-on-failure                  # parts of the program and its windows
+python -m pytest tests/test_translations.py                 # every text is translated
 pip install -r tests/terminal/requirements.txt
 DORLI=build/dorli-cpp python -m pytest tests/terminal       # the program in a real terminal
 ```
 
-Python is needed only for the tests. For the checks of memory add `-DDORLI_SANITIZE=address,undefined`.
+Python is needed only for the tests. One of the unit tests presses random keys; `DORLI_SEEDS=2000` makes it longer. For the checks of memory add `-DDORLI_SANITIZE=address,undefined`.
 
 Notes point at characters of a book, so the text of a book has to be the same as in Dornix Library, to the character.
 The comparison reads the same books with both programs and shows every difference. It makes random books itself or

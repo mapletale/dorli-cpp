@@ -73,6 +73,8 @@ else()
 endif()
 
 add_library(dorli_core STATIC
+  src/app.cpp
+  src/app_commands.cpp
   src/archive.cpp
   src/book_epub.cpp
   src/book_fb2.cpp
@@ -82,32 +84,42 @@ add_library(dorli_core STATIC
   src/book_text.cpp
   src/bookinfo.cpp
   src/books.cpp
+  src/card_window.cpp
   src/cards.cpp
   src/disk.cpp
   src/drafts.cpp
   src/editor.cpp
   src/encodings.cpp
+  src/help.cpp
   src/html_parser.cpp
   src/input.cpp
   src/input_windows.cpp
   src/json.cpp
+  src/layout.cpp
   src/library.cpp
+  src/panels.cpp
   src/parsing.cpp
   src/regex.cpp
   src/scan.cpp
   src/screen.cpp
   src/search.cpp
+  src/settings.cpp
   src/sha256.cpp
   src/sqlite.cpp
   src/text.cpp
+  src/themes.cpp
   src/times.cpp
+  src/translation.cpp
+  src/ui.cpp
+  src/ui_files.cpp
   src/unicode.cpp
   src/xml.cpp
+  $<IF:$<PLATFORM_ID:Windows>,src/desktop_windows.cpp,src/desktop_posix.cpp>
   $<IF:$<PLATFORM_ID:Windows>,src/disk_windows.cpp,src/disk_posix.cpp>
   $<IF:$<PLATFORM_ID:Windows>,src/terminal_windows.cpp,src/terminal_posix.cpp>)
 target_include_directories(dorli_core PUBLIC src)
 target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}-dev")
-target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json 
+target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json
                       PRIVATE EXPAT::EXPAT SQLite::SQLite3 ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
 
 add_executable(dorli-cpp src/main.cpp src/commands.cpp src/input_test.cpp)
@@ -118,6 +130,7 @@ if(DORLI_TESTS)
   enable_testing()
   find_package(Catch2 3 CONFIG REQUIRED)
   add_executable(unit_tests
+    tests/unit/test_app.cpp
     tests/unit/test_books.cpp
     tests/unit/test_cards.cpp
     tests/unit/test_drafts.cpp

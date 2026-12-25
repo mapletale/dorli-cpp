@@ -35,6 +35,13 @@ Json card_value(const Json& card, const std::string& field);
 std::string card_text(const Json& card, const std::string& field);
 std::vector<std::string> card_list(const Json& card, const std::string& field);
 void set_card_value(Json& card, const std::string& field, const Json& value);
+bool is_edited(const Json& card, const std::string& field);         // by the user
+std::string sort_name(const Json& card);                            // "Tolstoy Leo, Kim Anna"
+double percent_read(const Json& card);
+std::vector<Location> locations_of(const Json& card);
+// Returns false if nothing changes. An empty new name takes the tag away.
+bool rename_tag(Json& card, const std::string& tag, const std::string& name);
+bool add_tag(Json& card, const std::string& tag);
 
 struct Folder {
     std::string path;
@@ -67,6 +74,15 @@ public:
     void set_folder(const Folder& folder);
     void drop_folder(const std::string& path);
 
+    // ---------------------------------------------------------- saved searches that work as separate libraries
+    struct Virtual {
+        std::string name, query;
+    };
+    std::vector<Virtual> virtual_libraries() const;
+    // Adds one, or changes the one called old. Another one with the same name is replaced.
+    void set_virtual(const Virtual& library, const std::string& old = "");
+    void drop_virtual(const std::string& name);
+
     // ---------------------------------------------------------- books
     enum class Added { fresh, known, restored };
     struct AddResult {
@@ -84,6 +100,8 @@ public:
     // The file has new contents: the card and the notes move over to them.
     void replace_contents(const std::string& id, const std::string& old_sha, const BookInfo& info, const std::string& sha,
                           std::int64_t size, const Location& location);
+    // Takes the facts from the file again. What the user has written stays.
+    void refresh(const std::string& id, const BookInfo& info, bool hurry = false);
     // The card is kept aside; the file of the book is not touched.
     void remove(const std::string& id);
     // False if there is no such removed card, or its book is in the library again.

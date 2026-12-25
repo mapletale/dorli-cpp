@@ -36,6 +36,8 @@ public:
     // max_width columns, is cut off by whole characters.
     int put(int x, int y, std::string_view text, Style style = {}, int max_width = -1);
     void fill(int x, int y, int width, Style style = {}, std::string_view what = " ");
+    // Another style for what is drawn there already.
+    void tint(int x, int y, int width, Style style);
     void frame(int x, int y, int width, int height, std::string_view title, Style style = {});
 
     void cursor(int x, int y) { cursor_x_ = x, cursor_y_ = y; }

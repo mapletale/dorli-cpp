@@ -23,7 +23,7 @@ class Terminal:
         self.screen = pyte.Screen(cols, rows)
         self.raw = b""
         self.lock = threading.Lock()
-        environment = dict(os.environ, TERM="xterm-256color", **(env or {}))
+        environment = {**os.environ, "TERM": "xterm-256color", **(env or {})}
         command = [program] + [str(a) for a in args]
         self.status = None
         if WINDOWS:
@@ -88,6 +88,12 @@ class Terminal:
         end = time.time() + timeout
         while needle not in self.text():
             assert time.time() < end, "%r is not on the screen:\n%s\n%r" % (needle, self.text(), self.raw[-1500:])
+            time.sleep(0.02)
+
+    def wait_gone(self, needle, timeout=10):
+        end = time.time() + timeout
+        while needle in self.text():
+            assert time.time() < end, "%r is still on the screen:\n%s" % (needle, self.text())
             time.sleep(0.02)
 
     def key(self, text, name):

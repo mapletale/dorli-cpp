@@ -84,6 +84,14 @@ std::string to_utf8(TextView text) {
     return out;
 }
 
+std::string printable(std::string_view text) {
+    Text out = from_utf8(text);
+    for (char32_t& c : out) {
+        if (c >= 0xD800 && c < 0xE000) c = U'?';
+    }
+    return to_utf8(out);
+}
+
 Text ascii(std::string_view text) { return {text.begin(), text.end()}; }
 
 bool is_space(char32_t c) {

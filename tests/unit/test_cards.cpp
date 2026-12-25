@@ -123,12 +123,12 @@ TEST_CASE("a new library is stopped at every step") {
         disk.stop = stop;
         bool done = false;
         try {
-            const Cards cards(disk, t.path / "новая");
+            const Cards cards(disk, t.path / path_of("новая"));
             done = true;
         } catch (const Killed&) {
         }
         Disk real;
-        CHECK(Cards(real, t.path / "новая").library()["format"] == card_format);
+        CHECK(Cards(real, t.path / path_of("новая")).library()["format"] == card_format);
         if (done) break;
     }
 }

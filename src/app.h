@@ -1,0 +1,150 @@
+// The main window: the list of books, the menus and the commands.
+#pragma once
+
+#include <chrono>
+#include <functional>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "library.h"
+#include "panels.h"
+#include "scan.h"
+#include "settings.h"
+#include "ui.h"
+
+namespace dorli {
+
+class App {
+public:
+    // colors: see terminal_colors().
+    App(Console& console, Desktop& desktop, Disk& disk, Library& library, Path settings_file, int colors);
+
+    // Folders to scan and files to add; then the windows, until the user leaves or the terminal is closed.
+    void run(const std::vector<std::string>& paths = {});
+
+    // ---------------------------------------------------------- for the panels and the card
+    Ui ui;
+    Library& library;
+    Settings settings;
+    const std::string& query() const { return query_; }
+    void set_query(const std::string& query);
+    // Shows only the books that match; the same filter once more shows all of them again. add: one more condition, or
+    // the end of it.
+    void apply_filter(const std::string& query, bool add = false);
+    void open_virtual(const std::string& name);
+    const Row* selected() const { return view_.empty() ? nullptr : view_[static_cast<std::size_t>(at_)]; }
+    const Json* selected_card();
+    // Changes the cards of one book or of many and shows the list again. change() returns false if there is nothing
+    // to save.
+    void change_cards(const std::vector<std::string>& ids, const std::function<bool(Json&)>& change);
+    // Calls step() for every book; a window with a bar appears if there are many. False if the user has stopped it.
+    bool for_each_book(const std::string& title, const std::vector<std::string>& ids,
+                       const std::function<void(const std::string&)>& step);
+    std::optional<std::string> ask_status(const std::string& now);
+    std::optional<int> ask_rating(int now);
+    void show_cover(const std::string& id);
+    void open_card();
+    void show_help();
+    void draw();
+
+private:
+    enum class Focus { list, browser, details };
+    struct MenuItem {
+        const char* label;          // English; nullptr is a line between the parts
+        const char* command;
+    };
+    struct Menu {
+        const char* title;
+        std::vector<MenuItem> items;
+    };
+    struct Column {
+        std::string key, title;
+        int x, w;
+    };
+    using Books = std::vector<const Row*>;
+
+    // app.cpp: the window itself
+    void open_paths(const std::vector<std::string>& paths);
+    void guarded(const std::function<void()>& action);
+    void handle(const Event& e);
+    void on_mouse(const Event& e);
+    void reload(std::string select = "");
+    void filter(const std::string& select);
+    void say(const std::string& text, bool error = false);
+    void save_settings();
+    std::vector<std::string> targets() const;       // the marked books, or the selected one
+    std::pair<int, int> panels(int w) const;
+    void draw_menu_bar(int w);
+    void draw_list(int x0, int w);
+    void draw_status(int w);
+    void draw_keys(int w);
+    std::vector<Column> columns(int x0, int w) const;
+    std::string cell(const Row& r, const std::string& key) const;
+    void run_menu(std::size_t menu);
+    std::optional<std::size_t> menu_for(const std::string& key) const;
+    bool is_on(const std::string& command) const;
+    void execute(const std::string& command);
+    static const std::vector<Menu>& menus();
+    static std::string key_of(const std::string& command);
+
+    // app_commands.cpp
+    void set_sort(const std::string& key, bool reverse);
+    void scan();
+    bool ask_folder();
+    void add_file(const Path& path);
+    void ask_changed(Scanner& scanner);
+    void show_problems(const std::vector<Scanner::Problem>& problems);
+    void edit_virtual(const std::string& old, const std::string& name, const std::string& query);
+    void virtual_from_tags();
+    void toggle_panel(bool Settings::*panel, int width);
+    void cmd_add();
+    void cmd_all_tags();
+    void cmd_about();
+    void cmd_about_book();
+    void cmd_drafts();
+    void cmd_folders();
+    void cmd_language();
+    void cmd_locate();
+    void cmd_mark();
+    void cmd_mark_all();
+    void cmd_mouse();
+    void cmd_rating();
+    void cmd_remove();
+    void cmd_removed();
+    void cmd_reread();
+    void cmd_scan();
+    void cmd_sort();
+    void cmd_status();
+    void cmd_tags();
+    void cmd_theme();
+    void cmd_virtual();
+
+    Disk& disk_;
+    Path settings_file_;
+    int colors_;
+    Browser browser_;
+    BookPanel details_;
+    Focus focus_ = Focus::list;
+    bool running_ = true;
+    Path last_folder_;              // where the last file was chosen
+
+    std::string query_;
+    std::set<std::string> marks_;
+    Books base_;                    // the books of the open virtual library, sorted
+    Books view_;                    // the ones that match the filter
+    int at_ = 0, top_ = 0, page_ = 1;
+    std::optional<std::pair<std::string, Json>> card_;      // of the selected book, read once
+
+    std::string message_;
+    bool message_is_error_ = false;
+    std::chrono::steady_clock::time_point message_time_;
+
+    // Where things are on the screen.
+    std::vector<std::pair<int, int>> menu_places_;
+    std::vector<Column> columns_;
+    int left_ = 0, right_ = 1 << 20, status_y_ = 0, keys_y_ = -1;
+};
+
+}  // namespace dorli

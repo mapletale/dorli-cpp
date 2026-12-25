@@ -1,0 +1,57 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux GCC, os: ubuntu-22.04 }
+          - { name: Linux Clang with sanitizers, os: ubuntu-24.04, cxx: clang++, cc: clang, type: Debug, sanitize: "address,undefined" }
+          - { name: macOS, os: macos-latest }
+          - { name: Windows, os: windows-latest, triplet: x64-windows-static }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      TYPE: ${{ matrix.type || 'Release' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: vcpkg
+        run: |
+          root="${VCPKG_INSTALLATION_ROOT:-}"
+          if [ -z "$root" ] || [ ! -d "$root" ]; then
+            root="$RUNNER_TEMP/vcpkg"
+            git clone -q https://github.com/microsoft/vcpkg "$root"
+            "$root/bootstrap-vcpkg.sh" -disableMetrics
+          fi
+          echo "commit: $(git -C "$root" rev-parse HEAD)"
+          echo "VCPKG=${root//\\//}" >> "$GITHUB_ENV"
+      - name: Configure
+        run: |
+          [ -n "$CC" ] || unset CC CXX
+          cmake -B build -DCMAKE_BUILD_TYPE=$TYPE -DDORLI_WERROR=ON -DDORLI_SANITIZE="${{ matrix.sanitize }}" \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG/scripts/buildsystems/vcpkg.cmake" \
+            ${{ matrix.triplet && format('-DVCPKG_TARGET_TRIPLET={0}', matrix.triplet) || '' }}
+      - name: Build
+        run: cmake --build build --config $TYPE --parallel
+      - name: Tests
+        run: ctest --test-dir build -C $TYPE --output-on-failure

@@ -148,8 +148,7 @@ Terminal::Terminal() : impl_(std::make_unique<Impl>()) {
     }
     const DWORD out_mode = ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING | DISABLE_NEWLINE_AUTO_RETURN;
     if (!SetConsoleMode(impl_->out, out_mode)) throw TerminalError("Windows 10 version 1809 or newer is required");
-    // No quick edit: it takes the mouse and stops the program while something is selected.
-    SetConsoleMode(impl_->in, ENABLE_WINDOW_INPUT | ENABLE_MOUSE_INPUT | ENABLE_EXTENDED_FLAGS);
+    use_mouse(true);
     close_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     done_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     SetConsoleCtrlHandler(on_control, TRUE);
@@ -163,6 +162,13 @@ Terminal::~Terminal() {
     // The handler stays: if the window is being closed, it is waiting for this. The handles live as long as the
     // program.
     SetEvent(done_event);
+}
+
+void Terminal::use_mouse(bool on) {
+    // With the mouse there is no quick edit: it takes the mouse and stops the program while something is selected.
+    const DWORD mouse = on ? ENABLE_MOUSE_INPUT : ENABLE_QUICK_EDIT_MODE;
+    SetConsoleMode(impl_->in, ENABLE_WINDOW_INPUT | ENABLE_EXTENDED_FLAGS | mouse);
+    write(on ? mouse_start : mouse_end);
 }
 
 std::pair<int, int> Terminal::size() const { return impl_->known = impl_->size(); }

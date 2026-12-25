@@ -29,6 +29,11 @@ public:
     // Returns false if the key means nothing here.
     bool handle(const Event& e);
     void insert(std::string_view text);     // as typed or pasted by the user
+    void set(std::string_view text);        // another text, that one undo takes back
+    // What is typed or pasted next takes the place of the whole text; any other key keeps it.
+    void select_all() { selected_ = !text_.empty(); }
+    // Puts the cursor at this place of the screen. False if it is outside of the field.
+    bool click(int x, int y);
     bool undo();
     bool redo();
 
@@ -53,10 +58,11 @@ private:
     std::size_t at_column(std::size_t row, int column);
 
     Lines lines_;
+    bool selected_ = false;
     std::string text_, original_;
     std::size_t pos_ = 0;
     int goal_ = -1;                         // the column kept while the cursor goes up and down
-    int width_ = 40, height_ = 5;
+    int x_ = 0, y_ = 0, width_ = 40, height_ = 5;       // where it was drawn
     std::size_t top_ = 0;                   // the first row shown
     int scroll_ = 0;                        // the first column shown, in a field of one line
     std::vector<Change> done_, undone_;

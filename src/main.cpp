@@ -13,7 +13,10 @@
 namespace {
 
 constexpr const char* usage =
-    "Usage: dorli-cpp [OPTION]\n"
+    "Usage: dorli-cpp [FOLDER or FILE...]\n"
+    "       dorli-cpp OPTION\n"
+    "\n"
+    "Opens the library. Folders are scanned for books, files are added.\n"
     "\n"
     "  -h, --help          show this help\n"
     "  -V, --version       show the version\n"
@@ -27,12 +30,13 @@ int run(const std::vector<std::string>& args) {
         std::cout << "dorli-cpp " << DORLI_VERSION << "\n";
         return 0;
     }
-    if (args.empty() || (args.size() == 1 && (args[0] == "-h" || args[0] == "--help"))) {
+    if (args.empty() || !args[0].starts_with("-")) return dorli::open_windows(args);
+    if (args.size() == 1 && (args[0] == "-h" || args[0] == "--help")) {
         std::cout << usage;
         return 0;
     }
     if (args.size() == 2 && args[0] == "--input-test") return dorli::input_test(args[1]);
-    if (!args.empty() && args[0] == "--scan") return dorli::scan_command({args.begin() + 1, args.end()});
+    if (args[0] == "--scan") return dorli::scan_command({args.begin() + 1, args.end()});
     if (args.size() > 1 && args[0] == "--add") return dorli::add_command({args.begin() + 1, args.end()});
     if (args.size() == 2 && args[0] == "--find") return dorli::find_command(args[1]);
     std::cerr << usage;

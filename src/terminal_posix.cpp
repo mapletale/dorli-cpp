@@ -115,6 +115,7 @@ Terminal::Terminal() : impl_(std::make_unique<Impl>()) {
     raw.c_cc[VTIME] = 0;
     tcsetattr(STDIN_FILENO, TCSADRAIN, &raw);
     write(terminal_start);
+    write(mouse_start);
 }
 
 Terminal::~Terminal() {
@@ -126,6 +127,8 @@ Terminal::~Terminal() {
         fd = -1;
     }
 }
+
+void Terminal::use_mouse(bool on) { write(on ? mouse_start : mouse_end); }
 
 std::pair<int, int> Terminal::size() const {
     winsize ws{};

@@ -23,6 +23,11 @@ struct BookFile {
 // Throws DiskError and BookError.
 BookFile read_book(const Path& path, const std::string& member = "");
 
+// The facts of the book and of the file with facts beside it. Throws BookError.
+BookInfo read_facts(const Path& path, const std::string& member, const BookFile& book);
+// Calls visit() for every book in a file or in an archive until it returns true. Damaged members are left out.
+void each_book(const Path& path, const std::function<bool(const std::string& member, const BookFile& book)>& visit);
+
 // Does a scan open files with such a name? texts: TXT, HTML and MD too.
 bool is_wanted(std::string_view name, bool texts = true);
 

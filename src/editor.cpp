@@ -75,13 +75,41 @@ void TextField::replace(std::size_t at, std::size_t count, std::string_view with
     rows_valid_ = false;
 }
 
+void TextField::set(std::string_view text) {
+    selected_ = false;
+    replace(0, text_.size(), valid_utf8(text));
+}
+
+bool TextField::click(int x, int y) {
+    if (x < x_ || x >= x_ + width_ || y < y_ || y >= y_ + (lines_ == Lines::one ? 1 : height_)) return false;
+    selected_ = false;
+    if (lines_ == Lines::one) {
+        std::size_t pos = 0;
+        for (int column = 0; pos < text_.size();) {
+            const std::size_t next = next_char(text_, pos);
+            column += char_width(std::string_view(text_).substr(pos, next - pos));
+            if (column > x - x_ + scroll_) break;
+            pos = next;
+        }
+        go(pos);
+    } else {
+        go(at_column(std::min(top_ + static_cast<std::size_t>(y - y_), rows().size() - 1), x - x_));
+    }
+    return true;
+}
+
 void TextField::insert(std::string_view text) {
     std::string clean = valid_utf8(unix_lines(text));
     if (lines_ == Lines::one) {
         while (!clean.empty() && clean.back() == '\n') clean.pop_back();
         std::replace(clean.begin(), clean.end(), '\n', ' ');
     }
-    replace(pos_, 0, clean);
+    if (clean.empty()) return;
+    if (std::exchange(selected_, false)) {
+        replace(0, text_.size(), clean);
+    } else {
+        replace(pos_, 0, clean);
+    }
 }
 
 bool TextField::undo() {
@@ -158,11 +186,16 @@ bool TextField::handle(const Event& e) {
         return true;
     }
     if (e.type != Event::Type::key) return false;
+    const std::string& k = e.text;
+    const bool all = std::exchange(selected_, false);
+    if (all && (e.typed || k == "Backspace" || k == "Del")) {
+        replace(0, text_.size(), {});
+        if (!e.typed) return true;
+    }
     if (e.typed) {
         replace(pos_, 0, valid_utf8(e.text), true);
         return true;
     }
-    const std::string& k = e.text;
     if (k == "Enter" && many) {
         replace(pos_, 0, "\n", true);
     } else if (k == "Tab" && many) {
@@ -210,6 +243,7 @@ bool TextField::handle(const Event& e) {
     } else if (k == "C-y" || k == "C-S-z") {
         redo();
     } else if (k == "C-v" && clipboard) {
+        selected_ = all;
         insert(clipboard());
     } else {
         return false;
@@ -218,6 +252,9 @@ bool TextField::handle(const Event& e) {
 }
 
 void TextField::draw(Screen& screen, int x, int y, int width, int height, Style style) {
+    x_ = x;
+    y_ = y;
+    if (selected_) style.reverse = !style.reverse;
     if (width != width_) rows_valid_ = false;
     width_ = std::max(2, width);
     height_ = std::max(1, height);

@@ -102,4 +102,4 @@ jobs:
           DORLI=build/dorli-cpp
           if [ "$RUNNER_OS" = Windows ]; then DORLI=build/$TYPE/dorli-cpp.exe; fi
           export DORLI
-          python -m pytest -v -n 3 tests/terminal
+          python -m pytest -v -n 3 tests/terminal tests/test_translations.py

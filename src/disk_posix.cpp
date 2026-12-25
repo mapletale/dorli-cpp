@@ -121,4 +121,6 @@ FolderLock::FolderLock(const Path& path) : impl_(std::make_unique<Impl>(path)) {
 
 FolderLock::~FolderLock() = default;
 
+std::vector<Path> drives() { return {}; }
+
 }  // namespace dorli

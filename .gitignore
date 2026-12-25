@@ -1,0 +1,10 @@
+build*/
+vcpkg_installed/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json

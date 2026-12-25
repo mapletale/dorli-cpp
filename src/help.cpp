@@ -7,7 +7,9 @@ namespace dorli {
 namespace {
 
 constexpr const char* english = R"(## The list of books
-Enter, F4        the card of the book
+Enter            read the book from the place where you stopped
+F4               the card of the book
+F9               continue reading: the last books you opened
 letters          filter by author, title, series, tags or file name
 Backspace, Esc   shorten the filter, clear it
 Ins, Space       mark a book (Space - while the filter is empty)
@@ -70,7 +72,9 @@ View, Language   interface language
 Alt+X, Ctrl+Q    exit)";
 
 constexpr const char* russian = R"(## Список книг
-Enter, F4        карточка книги
+Enter            читать книгу с места, где вы остановились
+F4               карточка книги
+F9               продолжить чтение: последние открытые книги
 буквы            фильтр по автору, названию, серии, тегам и имени файла
 Backspace, Esc   укоротить фильтр, очистить его
 Ins, пробел      отметить книгу (пробел - пока фильтр пуст)
@@ -133,7 +137,9 @@ F10, Alt+буква   меню
 Alt+X, Ctrl+Q    выход)";
 
 constexpr const char* french = R"(## La liste des livres
-Entrée, F4       la fiche du livre
+Entrée           lire le livre là où vous vous êtes arrêté
+F4               la fiche du livre
+F9               reprendre la lecture : les derniers livres ouverts
 lettres          filtrer par auteur, titre, série, étiquettes, fichier
 Retour, Échap    raccourcir le filtre, l'effacer
 Inser, Espace    marquer un livre (Espace : tant que le filtre est vide)
@@ -195,11 +201,149 @@ F10, Alt+lettre  menu
 Affichage, Langue   langue de l'interface
 Alt+X, Ctrl+Q    quitter)";
 
+// The parts about reading and notes.
+constexpr const char* english_reading = R"(## Reading
+Right, PgDn, Space       next page
+Left, PgUp, Backspace    previous page
+Home, End                start and end of the book
+Tab                      contents
+G                        go to a page or a percent (50%)
+/, N                     find, find next
+F                        footnotes and links of the page
+U, Alt+Left              back to the place before a jump
+B                        put or remove a bookmark
+L                        all bookmarks, highlights and comments
+J                        justify the lines
++, -                     page width
+1, 2, 0                  one page, two pages, automatic
+Esc, Q                   back to the list; the place is remembered
+
+## Highlights and comments in a book
+Enter                    show the cursor; Esc hides it
+arrows, PgUp, PgDn       move it by words, lines and pages
+Shift+arrows, mouse      select the text; or Space, then arrows
+1 2 3 4 5 6              highlight: yellow, green, blue, pink, orange,
+                         purple; the same keys change the color
+H                        highlight with the last color
+C                        comment: on the selected text, on the highlight
+                         or, if there is none, on the paragraph
+Del                      remove the highlight under the cursor
+Enter                    open the footnote, or the menu of all this
+Y, Ctrl+C                copy with the author and title, copy the text
+In the margin: > bookmark, * comment. Click a highlight to see its
+comment at the bottom of the screen.
+
+## Lists of notes
+Ctrl+N                   notes of the selected book
+List, Notes of all the books      the same for the whole library
+Enter                    open the book at this place
+letters, Tab             filter by a word, by kind and color
+F4, F6, Del              edit the comment, the color; delete
+F3                       comment on the whole book
+F2                       save what is listed as Markdown
+notes:any  comment:word  books with notes, with a word in the notes
+
+)";
+
+constexpr const char* russian_reading = R"(## Чтение
+Вправо, PgDn, пробел     следующая страница
+Влево, PgUp, Backspace   предыдущая страница
+Home, End                начало и конец книги
+Tab                      оглавление
+G                        перейти к странице или проценту (50%)
+/, N                     поиск, искать дальше
+F                        сноски и ссылки на странице
+U, Alt+Влево             вернуться туда, откуда был переход
+B                        поставить или убрать закладку
+L                        все закладки, выделения и комментарии
+J                        выравнивание по ширине
++, -                     ширина страницы
+1, 2, 0                  одна страница, разворот, автоматически
+Esc, Q                   назад к списку; место запоминается
+
+## Выделения и комментарии в книге
+Enter                    показать курсор; Esc убирает его
+стрелки, PgUp, PgDn      двигать по словам, строкам и страницам
+Shift+стрелки, мышь      выделить текст; или пробел, потом стрелки
+1 2 3 4 5 6              цвет: жёлтый, зелёный, голубой, розовый,
+                         оранжевый, фиолетовый; ими же меняют цвет
+H                        выделить последним цветом
+C                        комментарий: к выделенному тексту или,
+                         если ничего не выделено, к абзацу
+Del                      убрать выделение под курсором
+Enter                    открыть сноску или меню со всем этим
+Y, Ctrl+C                копировать с автором и названием, без них
+На полях: > закладка, * комментарий. Щёлкните по выделению, и
+комментарий появится внизу экрана.
+
+## Списки заметок
+Ctrl+N                   заметки выбранной книги
+Список, Заметки всех книг         то же для всей библиотеки
+Enter                    открыть книгу на этом месте
+буквы, Tab               отбор по слову, по виду и цвету
+F4, F6, Del              изменить комментарий, цвет; удалить
+F3                       комментарий ко всей книге
+F2                       сохранить список в Markdown
+notes:any  comment:слово книги с заметками, со словом в заметках
+
+)";
+
+constexpr const char* french_reading = R"(## Lecture
+Droite, PgSuiv, Espace   page suivante
+Gauche, PgPréc, Retour   page précédente
+Début, Fin               début et fin du livre
+Tab                      sommaire
+G                        aller à une page ou à un pourcentage (50%)
+/, N                     chercher, chercher la suite
+F                        notes et liens de la page
+U, Alt+Gauche            revenir à l'endroit d'avant le saut
+B                        mettre ou enlever un signet
+L                        signets, surlignages et commentaires
+J                        justifier les lignes
++, -                     largeur de page
+1, 2, 0                  une page, deux pages, automatique
+Échap, Q                 retour à la liste ; la position est retenue
+
+## Surlignages et commentaires dans un livre
+Entrée                   montrer le curseur ; Échap le cache
+flèches, PgPréc, PgSuiv  avancer par mots, lignes et pages
+Maj+flèches, souris      sélectionner ; ou Espace, puis les flèches
+1 2 3 4 5 6              jaune, vert, bleu, rose, orange, violet ;
+                         les mêmes touches changent la couleur
+H                        surligner avec la dernière couleur
+C                        commenter la sélection, le surlignage ou,
+                         à défaut, le paragraphe
+Suppr                    enlever le surlignage sous le curseur
+Entrée                   ouvrir la note, ou le menu de tout cela
+Y, Ctrl+C                copier avec l'auteur et le titre, ou sans
+En marge : > signet, * commentaire. Cliquez sur un surlignage pour
+voir son commentaire en bas de l'écran.
+
+## Listes de notes
+Ctrl+N                   notes du livre choisi
+Liste, Notes de tous les livres   pour toute la bibliothèque
+Entrée                   ouvrir le livre à cet endroit
+lettres, Tab             filtrer par mot, par genre et couleur
+F4, F6, Suppr            modifier le commentaire, la couleur ; effacer
+F3                       commentaire sur tout le livre
+F2                       enregistrer la liste en Markdown
+notes:any  comment:mot   livres avec notes, avec un mot dans les notes
+
+)";
+
+std::string text_in_language(const char* in_english, const char* in_russian, const char* in_french) {
+    const std::string language = interface_language();
+    return language == "ru" ? in_russian : language == "fr" ? in_french : in_english;
+}
+
 }  // namespace
 
 std::string help_text() {
-    const std::string language = interface_language();
-    return language == "ru" ? russian : language == "fr" ? french : english;
+    std::string text = text_in_language(english, russian, french);
+    const std::string heading = text_in_language("## Typing texts", "## Ввод текста", "## Écrire un texte");
+    return text.insert(text.find(heading), help_about_reading());
 }
+
+std::string help_about_reading() { return text_in_language(english_reading, russian_reading, french_reading); }
 
 }  // namespace dorli

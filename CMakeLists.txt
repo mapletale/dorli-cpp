@@ -97,8 +97,14 @@ add_library(dorli_core STATIC
   src/json.cpp
   src/layout.cpp
   src/library.cpp
+  src/notes.cpp
+  src/notes_list.cpp
+  src/pages.cpp
   src/panels.cpp
   src/parsing.cpp
+  src/reader.cpp
+  src/reader_cursor.cpp
+  src/reading.cpp
   src/regex.cpp
   src/scan.cpp
   src/screen.cpp
@@ -139,6 +145,8 @@ if(DORLI_TESTS)
     tests/unit/test_input_windows.cpp
     tests/unit/test_json.cpp
     tests/unit/test_library.cpp
+    tests/unit/test_pages.cpp
+    tests/unit/test_reader.cpp
     tests/unit/test_scan.cpp
     tests/unit/test_screen.cpp
     tests/unit/test_search.cpp
@@ -148,6 +156,8 @@ if(DORLI_TESTS)
   add_test(NAME unit COMMAND unit_tests)
   add_executable(book_dump tools/book_dump.cpp)
   target_link_libraries(book_dump PRIVATE dorli_core)
+  add_executable(notes_dump tools/notes_dump.cpp)
+  target_link_libraries(notes_dump PRIVATE dorli_core)
   add_executable(library_dump tools/library_dump.cpp)
   target_link_libraries(library_dump PRIVATE dorli_core)
 endif()

@@ -164,9 +164,15 @@ std::optional<Event> Ui::next(int timeout) {
     }
     while (true) {
         const int patience = draft_ ? draft_->patience() : -1;
-        const int wait = patience < 0 ? timeout : timeout < 0 ? patience : std::min(patience, timeout);
+        int wait = patience < 0 ? timeout : timeout < 0 ? patience : std::min(patience, timeout);
+        if (later_) {
+            const auto left = std::chrono::ceil<std::chrono::milliseconds>(later_->time - std::chrono::steady_clock::now());
+            const int rest = std::max(0, static_cast<int>(left.count()));
+            wait = wait < 0 ? rest : std::min(rest, wait);
+        }
         auto e = console_.read(wait);
         if (draft_) draft_->tick();
+        if (later_ && std::chrono::steady_clock::now() >= later_->time) std::exchange(later_, std::nullopt)->work();
         if (!e) {
             if (timeout < 0) continue;
             return std::nullopt;
@@ -647,7 +653,7 @@ void Ui::edit_text(const std::string& title, const std::string& text, const Json
 }
 
 // ---------------------------------------------------------------- texts
-void Ui::view_text(const std::string& title, const std::string& text) {
+bool Ui::view_text(const std::string& title, const std::string& text, const std::string& hint, const std::string& go) {
     std::vector<std::string> source, lines;
     for (std::size_t i = 0; i <= text.size();) {
         const std::size_t end = std::min(text.find('\n', i), text.size());
@@ -656,7 +662,7 @@ void Ui::view_text(const std::string& title, const std::string& text) {
     }
     int top = 0, wide = -1;
     while (true) {
-        const int room = std::max(4, std::min(std::max(widest(source), text_width(title) + 4), width() - 8));
+        const int room = std::max(4, std::min(std::max({widest(source), text_width(title) + 4, text_width(hint)}), width() - 8));
         if (room != wide) {
             lines.clear();
             for (const std::string& l : source) {
@@ -670,19 +676,22 @@ void Ui::view_text(const std::string& title, const std::string& text) {
         }
         const int total = static_cast<int>(lines.size());
         draw_background();
-        const Box b = centered(room + 4, total + 2);
+        const int extra = hint.empty() ? 0 : 1;
+        const Box b = centered(room + 4, total + 2 + extra);
         frame(b, title);
-        const int rows = std::max(1, b.h - 2);
+        const int rows = std::max(1, b.h - 2 - extra);
         top = std::clamp(top, 0, std::max(0, total - rows));
         for (int i = 0; i < rows && top + i < total; ++i) {
             const std::string& l = lines[static_cast<std::size_t>(top + i)];
             const bool heading = l.starts_with("## ");
             put(b.x + 2, b.y + 1 + i, heading ? l.substr(3) : l, heading ? Role::dialog_title : Role::dialog, b.w - 4);
         }
+        if (extra) put(b.x + 2, b.y + b.h - 2, hint, Role::dialog_hot, b.w - 4);
         scroll_bar(b.x + b.w - 1, b.y + 1, rows, top, total);
         show();
         const Event e = read();
-        if (e.is("Esc") || e.is("Enter") || e.is("F1") || e.is("F10") || hot_matches(e, "q")) return;
+        if (e.is("Esc") || e.is("Enter") || e.is("F1") || e.is("F10") || hot_matches(e, "q")) return false;
+        if (!go.empty() && hot_matches(e, go)) return true;
         if (e.is("Up") || e.is("Down")) {
             top += e.is("Down") ? 1 : -1;
         } else if (e.is("PgUp")) {

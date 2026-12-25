@@ -83,6 +83,7 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then DUMP=build/$TYPE/book_dump.exe; fi
           python tests/compare/compare.py --reference reference --dump "$DUMP" --count 4000
           python tests/compare/library.py --reference reference --dump "${DUMP/book_dump/library_dump}" --count 60
+          python tests/compare/notes.py --reference reference --dump "${DUMP/book_dump/notes_dump}" --count 3000
       - name: Fuzzing
         if: matrix.sanitize
         run: |

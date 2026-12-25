@@ -20,8 +20,9 @@ constexpr std::chrono::milliseconds message_stays{300};
 
 const std::vector<std::pair<std::string, std::string>> keys = {
     {"F1", "help"},     {"F2", "scan"},         {"F3", "add"},      {"F4", "card"},     {"F5", "sort"},    {"S-F5", "reverse"},
-    {"F6", "status"},   {"F7", "rating"},       {"F8", "remove"},   {"F10", "menu"},    {"Enter", "card"}, {"M-x", "quit"},
+    {"F6", "status"},   {"F7", "rating"},       {"F8", "remove"},   {"F10", "menu"},    {"Enter", "read"}, {"M-x", "quit"},
     {"C-q", "quit"},    {"S-F10", "quit"},      {"C-a", "mark_all"}, {"C-t", "tags"},   {"C-l", "virtual"},
+    {"F9", "recent"},   {"C-n", "notes"},
     {"C-b", "browser"}, {"C-e", "details"}};
 
 struct KeyHint {
@@ -30,7 +31,7 @@ struct KeyHint {
 const std::vector<KeyHint> bottom = {
     {"1", to_translate("Help"), "help"},     {"2", to_translate("Scan"), "scan"},     {"3", to_translate("Add"), "add"},
     {"4", to_translate("Card"), "card"},     {"5", to_translate("Sort"), "sort"},     {"6", to_translate("Status"), "status"},
-    {"7", to_translate("Rating"), "rating"}, {"8", to_translate("Remove"), "remove"}, {"10", to_translate("Menu"), "menu"}};
+    {"7", to_translate("Rating"), "rating"}, {"8", to_translate("Remove"), "remove"}, {"9", to_translate("Recent"), "recent"}, {"10", to_translate("Menu"), "menu"}};
 
 }  // namespace
 
@@ -49,19 +50,26 @@ const std::vector<App::Menu>& App::menus() {
           {nullptr, nullptr},
           {to_translate("E&xit"), "quit"}}},
         {to_translate("&Book"),
-         {{to_translate("&Card..."), "card"},
+         {{to_translate("&Read"), "read"},
+          {to_translate("&Card..."), "card"},
           {to_translate("Show co&ver"), "cover"},
           {nullptr, nullptr},
           {to_translate("&Status..."), "status"},
           {to_translate("Ra&ting..."), "rating"},
           {to_translate("Ta&gs..."), "tags"},
+          {nullptr, nullptr},
+          {to_translate("&Notes and highlights..."), "notes"},
           {to_translate("Comment on the &book..."), "about_book"},
+          {to_translate("E&xport the notes..."), "export"},
           {nullptr, nullptr},
           {to_translate("Facts &from the file again"), "reread"},
           {to_translate("&Where is the file..."), "locate"},
           {to_translate("Re&move from the library"), "remove"}}},
         {to_translate("L&ist"),
-         {{to_translate("&Sort..."), "sort"},
+         {{to_translate("&Continue reading..."), "recent"},
+          {to_translate("&Notes of all the books..."), "all_notes"},
+          {nullptr, nullptr},
+          {to_translate("&Sort..."), "sort"},
           {to_translate("&Reverse the order"), "reverse"},
           {nullptr, nullptr},
           {to_translate("&Mark"), "mark"},
@@ -107,7 +115,7 @@ void App::run(const std::vector<std::string>& paths) {
         }
         guarded([&] { open_paths(paths); });
         const auto unsaved = saved_drafts(library.cards().drafts_dir());
-        if (std::any_of(unsaved.begin(), unsaved.end(), [](const SavedDraft& d) { return d.place.contains("books"); })) {
+        if (std::any_of(unsaved.begin(), unsaved.end(), [](const SavedDraft& d) { return d.place.contains("books") || d.place.contains("book"); })) {
             guarded([&] { cmd_drafts(); });
         }
         while (running_) {
@@ -124,7 +132,6 @@ void App::run(const std::vector<std::string>& paths) {
     library.commit();
 }
 
-// Nothing that goes wrong in one command closes the program.
 void App::guarded(const std::function<void()>& action) {
     std::string text;
     try {
@@ -661,6 +668,11 @@ void App::execute(const std::string& command) {
         {"drafts", &App::cmd_drafts},
         {"quit", [](App& a) { a.running_ = false; }},
         {"card", &App::open_card},
+        {"read", &App::cmd_read},
+        {"recent", &App::cmd_recent},
+        {"notes", &App::cmd_notes},
+        {"all_notes", &App::cmd_all_notes},
+        {"export", &App::cmd_export},
         {"cover", [](App& a) { if (a.selected()) a.show_cover(std::string(a.selected()->id)); }},
         {"status", &App::cmd_status},
         {"rating", &App::cmd_rating},

@@ -3,9 +3,8 @@
 A book library and reader for the terminal: the C++ version of
 [Dornix Library](https://github.com/mapletale/dornix-library). Linux, macOS and Windows.
 
-The library works: finding books, the list, the cards, tags and virtual libraries. The reader, with highlights and
-comments, is the next step; until then Enter opens the card. All of it works offline. The cards of the books have the
-same format as those of Dornix Library.
+Books are found in folders, listed, searched, tagged and read, with highlights, comments and bookmarks. All of it works
+offline. The cards of the books have the same format as those of Dornix Library.
 
 ```sh
 dorli-cpp                                                   # the library
@@ -17,6 +16,7 @@ Type to filter the list: words, `"phrases"`, `author:tolstoy`, `year:1860..1870`
 
 | Key | What it does |
 | --- | --- |
+| Enter | read the book from the place where you stopped; F9 the last books |
 | F1 | help, F10 the menu |
 | F2, F3 | scan folders, add one book |
 | F4 | the card: every field can be changed, `F` shows the books with the same value |
@@ -24,8 +24,21 @@ Type to filter the list: words, `"phrases"`, `author:tolstoy`, `year:1860..1870`
 | F8 | remove from the library; the file stays, and the book can be restored |
 | Ins, Ctrl+A | mark books: the card, status, rating and tags then change in all of them |
 | Ctrl+T, Ctrl+L | tags, virtual libraries |
+| Ctrl+N | notes of the book; List, Notes of all the books |
 | Tab | to the panels at the sides of the list |
 | Alt+X | exit |
+
+In a book:
+
+| Key | What it does |
+| --- | --- |
+| Right, Left, PgDn, PgUp | turn the pages |
+| Tab, G, / | contents, go to a page or a percent, search |
+| F, U | footnotes and links of the page, back to the place before a jump |
+| Enter | a cursor; Shift and the arrows select |
+| 1 to 6, C | highlight in a color, comment |
+| B, L | bookmark, the list of notes; there F2 saves them as Markdown |
+| J, + and -, 1, 2, 0 | justified lines, width of the page, one or two pages |
 
 The mouse works too. The interface is in English, Russian and French, and letter commands work in the Russian layout.
 
@@ -91,12 +104,14 @@ Python is needed only for the tests. One of the unit tests presses random keys; 
 Notes point at characters of a book, so the text of a book has to be the same as in Dornix Library, to the character.
 The comparison reads the same books with both programs and shows every difference. It makes random books itself or
 takes files. The other one keeps the same folders with both programs: files come, change, move and go away, cards are
-edited, and the cards, the list and the search have to stay the same.
+edited, and the cards, the list and the search have to stay the same. The third one changes the texts of books and
+looks whether both programs find the notes at the same places.
 
 ```sh
 python tests/compare/compare.py --reference ../dornix-library --dump build/book_dump --count 10000
 python tests/compare/compare.py --reference ../dornix-library --dump build/book_dump ~/Books/*.fb2
 python tests/compare/library.py --reference ../dornix-library --dump build/library_dump --count 200
+python tests/compare/notes.py --reference ../dornix-library --dump build/notes_dump --count 5000
 ```
 
 The fuzzer looks for files that make the readers crash or hang. It needs Clang:

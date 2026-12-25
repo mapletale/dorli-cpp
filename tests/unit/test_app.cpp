@@ -4,70 +4,14 @@
 #include <random>
 
 #include "drafts.h"
-#include "fake_console.h"
 #include "faulty_disk.h"
 #include "help.h"
+#include "program.h"
 #include "sha256.h"
-#include "temporary.h"
 #include "translation.h"
 #include "unicode.h"
 
 using namespace dorli;
-
-namespace {
-
-void put(const Path& file, const std::string& text) {
-    Disk disk;
-    write_atomic(disk, file, text);
-}
-
-std::string fb2(const std::string& title, const std::string& author = "Ким") {
-    return "<FictionBook><description><title-info><genre>sf</genre><author><first-name>Анна</first-name><last-name>" + author +
-           "</last-name></author><book-title>" + title + "</book-title><annotation><p>О книге " + title +
-           "</p></annotation><date>1961</date><lang>ru</lang></title-info></description><body><section><p>Текст " + title +
-           "</p></section></body></FictionBook>";
-}
-
-// A library with a few books on the disk, and the program with a terminal of its own.
-struct Program {
-    Temporary t;
-    Disk disk;
-    FakeConsole console;
-    FakeDesktop desktop;
-    Path books = t.path / "книги", data = t.path / "data", settings = t.path / "settings.json";
-    std::string last;           // the picture at the end
-    std::vector<std::string> pictures;
-
-    Program() {
-        put(books / "a.fb2", fb2("Альфа"));
-        put(books / "b.fb2", fb2("Бета", "Лем"));
-        put(books / "v.fb2", fb2("Вега", "Лем"));
-    }
-    // Runs until the keys end; the terminal is then closed.
-    void run(const std::string& keys, Disk* other = nullptr, const std::vector<std::string>& paths = {}) {
-        Library library(other ? *other : disk, data);
-        App app(console, desktop, other ? *other : disk, library, settings, 256);
-        app.ui.top_folder = t.path;
-        console.press(keys);
-        pictures.clear();
-        console.look = [&](std::size_t) { pictures.push_back(last = picture(app.ui.screen)); };
-        app.run(paths);
-        console.look = {};
-    }
-    void scan() { run("Enter", nullptr, {utf8_of(books)}); }
-    std::map<std::string, Json> cards() {
-        std::map<std::string, Json> out;
-        Library library(disk, data);
-        for (const auto& row : library.rows()) out[(*library.get(row.first))["meta"]["title"]] = *library.get(row.first);
-        return out;
-    }
-    bool shows(const std::string& text) const { return last.find(text) != std::string::npos; }
-    bool showed(const std::string& text) const {
-        return std::any_of(pictures.begin(), pictures.end(), [&](const std::string& p) { return p.find(text) != p.npos; });
-    }
-};
-
-}  // namespace
 
 TEST_CASE("the first scan through the dialogs") {
     Program p;
@@ -457,7 +401,7 @@ TEST_CASE("random keys do not stop the program or spoil the library", "[random]"
         if (p.console.events.size() == before) p.console.events.pop_front();
         p.console.look = {};
     }
-    CHECK_FALSE(file_exists(p.data / "errors.log"));
+    if (file_exists(p.data / "errors.log")) FAIL_CHECK(read_file(p.data / "errors.log"));
     // Every book is still somewhere, in the library or among the removed ones, and can be read.
     Library library(p.disk, p.data);
     CHECK(library.broken().empty());

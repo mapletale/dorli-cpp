@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdlib>
 
+#include "disk.h"
 #include "translation.h"
 
 namespace dorli {
@@ -167,16 +167,12 @@ Style Palette::highlight(std::string_view color) const {
 }
 
 int terminal_colors() {
-    const auto environment = [](const char* name) {
-        const char* value = std::getenv(name);
-        return std::string(value ? value : "");
-    };
     if (!environment("NO_COLOR").empty()) return 0;
 #ifdef _WIN32
     return 256;
 #else
     if (!environment("COLORTERM").empty()) return 256;
-    const std::string term = environment("TERM");
+    const std::string term = environment("TERM").string();
     const auto any = [&](std::initializer_list<const char*> parts) {
         return std::any_of(parts.begin(), parts.end(), [&](const char* p) { return term.find(p) != term.npos; });
     };

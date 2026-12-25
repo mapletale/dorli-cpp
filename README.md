@@ -3,12 +3,20 @@
 A book library and reader for the terminal: the C++ version of
 [Dornix Library](https://github.com/mapletale/dornix-library). Linux, macOS and Windows.
 
-It is at the beginning: there is no library and no reader yet. The first version will scan folders, keep a card for
-every book, search, read books and keep highlights and comments, all of it offline. The cards will have the same format
-as those of Dornix Library.
+It is at the beginning: there is no window with the library and no reader yet. The first version will have both, with
+highlights and comments, all of it offline. The cards of the books have the same format as those of Dornix Library.
 
-The parts that are ready: typing text, the storage of the cards and of drafts, and the readers of FB2, FB2.ZIP, EPUB,
-DOCX, ODT, HTML, Markdown and TXT. The books are not shown yet, but typing can be tried in your terminal:
+The library itself is ready and works from the command line:
+
+```sh
+dorli-cpp --scan ~/Books                                    # finds books in folders and ZIP archives
+dorli-cpp --find "author:tolstoy year:1860..1870"           # words, "phrases", -not, OR, (brackets), tag:none, rating:>=4
+```
+
+FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. The files of books are never changed: a card is found
+by the contents of the file, so files can be moved and renamed. The next scan reads only what is new.
+
+Typing can be tried in your terminal:
 
 ```sh
 dorli-cpp --input-test text.txt
@@ -35,7 +43,7 @@ On Debian and Ubuntu it can be built without vcpkg:
 
 ```sh
 sudo apt install cmake ninja-build g++ pkg-config libutf8proc-dev nlohmann-json3-dev catch2 \
-  libexpat1-dev libzip-dev libpcre2-dev
+  libexpat1-dev libzip-dev libpcre2-dev libsqlite3-dev
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
@@ -54,11 +62,13 @@ Python is needed only for the tests. For the checks of memory add `-DDORLI_SANIT
 
 Notes point at characters of a book, so the text of a book has to be the same as in Dornix Library, to the character.
 The comparison reads the same books with both programs and shows every difference. It makes random books itself or
-takes files; the differences that are meant to be are listed in `is_known()` in `tests/compare/compare.py`.
+takes files. The other one keeps the same folders with both programs: files come, change, move and go away, cards are
+edited, and the cards, the list and the search have to stay the same.
 
 ```sh
 python tests/compare/compare.py --reference ../dornix-library --dump build/book_dump --count 10000
 python tests/compare/compare.py --reference ../dornix-library --dump build/book_dump ~/Books/*.fb2
+python tests/compare/library.py --reference ../dornix-library --dump build/library_dump --count 200
 ```
 
 The fuzzer looks for files that make the readers crash or hang. It needs Clang:

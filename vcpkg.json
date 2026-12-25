@@ -9,6 +9,7 @@
     { "name": "libzip", "default-features": false },
     "nlohmann-json",
     { "name": "pcre2", "default-features": false },
+    { "name": "sqlite3", "default-features": false },
     "utf8proc"
   ],
   "features": {

@@ -210,7 +210,7 @@ Cards::Cards(Disk& disk, Path root) try : disk_(disk), root_(std::move(root)), l
         }
         library_ = std::move(*data);
     }
-    for (const char* folder : {"books", "previous", "drafts"}) {
+    for (const char* folder : {"books", "removed", "previous", "drafts"}) {
         for (const Path& name : list_files(root_ / folder)) {
             if (is_leftover(name)) disk_.remove(root_ / folder / name);
         }
@@ -225,28 +225,28 @@ void Cards::save_library(const Json& library) {
     library_ = library;
 }
 
-std::vector<std::string> Cards::ids() const {
+std::vector<std::string> Cards::ids(const char* folder) const {
     std::vector<std::string> out;
-    for (const Path& name : list_files(root_ / "books")) {
+    for (const Path& name : list_files(root_ / folder)) {
         if (name.extension() == ".json") out.push_back(utf8_of(name.stem()));
     }
     return out;
 }
 
-std::optional<Card> Cards::get(const std::string& id) const {
+std::optional<Card> Cards::get(const char* folder, const std::string& id) const {
     if (!is_id(id)) return std::nullopt;
-    const auto read = [&](const char* folder) -> std::optional<Json> {
+    const auto read = [&](const char* from) -> std::optional<Json> {
         try {
-            return parse_json(read_file(file(folder, id)));
+            return parse_json(read_file(file(from, id)));
         } catch (const DiskError&) {
             return std::nullopt;
         }
     };
     std::error_code e;
-    if (!std::filesystem::exists(file("books", id), e)) return std::nullopt;
+    if (!std::filesystem::exists(file(folder, id), e)) return std::nullopt;
     const auto good = [&](const std::optional<Json>& data) { return data && is_card(*data) && (*data)["id"] == id; };
     Card card;
-    std::optional<Json> data = read("books");
+    std::optional<Json> data = read(folder);
     const auto newer = [](const std::optional<Json>& d) {
         const Json* format = d && d->is_object() ? find(*d, "format") : nullptr;
         return is_number(format) && format->get<std::int64_t>() > card_format;
@@ -263,7 +263,7 @@ std::optional<Card> Cards::get(const std::string& id) const {
     return card;
 }
 
-void Cards::save(Card& card) {
+void Cards::save(Card& card, bool durable) {
     const std::string id = card.data.value("id", "");
     if (!is_id(id) || !is_card(card.data)) throw LibraryError("not a card");
     const Path target = file("books", id);
@@ -285,8 +285,49 @@ void Cards::save(Card& card) {
             disk_.replace(temporary, previous);
         }
     }
-    write_atomic(disk_, target, dump_json(card.data));
+    write_atomic(disk_, target, dump_json(card.data), durable);
     card.mended = card.recovered = false;
+}
+
+bool Cards::is_free(const std::string& id) const {
+    std::error_code e;
+    const Path path = file("books", id);
+    return !std::filesystem::exists(path, e) || std::filesystem::file_size(path, e) == 0;
+}
+
+void Cards::remove(const std::string& id) {
+    auto card = get(id);
+    if (!card) throw LibraryError("the card cannot be read: " + utf8_of(file("books", id)));
+    const auto same_book = [&](const Card& other) {
+        for (const Json& a : card->data["files"]) {
+            for (const Json& b : other.data["files"]) {
+                if (a["sha256"] == b["sha256"]) return true;
+            }
+        }
+        return false;
+    };
+    // Another book may have been removed under this name: a card keeps it when the contents of the file change.
+    std::string aside = id;
+    std::error_code e;
+    for (int n = 2; std::filesystem::exists(file("removed", aside), e); ++n) {
+        const auto other = get_removed(aside);
+        if (other && same_book(*other)) break;
+        aside = id + "-" + std::to_string(n);
+    }
+    disk_.make_dirs(root_ / "removed");
+    if (aside == id && !card->recovered) {
+        disk_.replace(file("books", id), file("removed", id));
+        disk_.sync_dir(root_ / "removed");
+        return;
+    }
+    card->data["id"] = aside;
+    write_atomic(disk_, file("removed", aside), dump_json(card->data));
+    disk_.remove(file("books", id));
+}
+
+void Cards::restore(const std::string& id) {
+    disk_.replace(file("removed", id), file("books", id));
+    disk_.sync_dir(root_ / "books");
 }
 
 }  // namespace dorli

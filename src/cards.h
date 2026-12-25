@@ -2,6 +2,7 @@
 //
 //     <data>/library.json          version of the format, folders, virtual libraries
 //     <data>/books/<id>.json       the card, the reading place, notes
+//     <data>/removed/<id>.json     cards of books taken out of the library
 //     <data>/previous/<id>.json    the card before its last change
 //     <data>/damaged/              cards as they were before wrong values in them were put right
 //     <data>/drafts/               texts that are being typed, see drafts.h
@@ -46,13 +47,29 @@ public:
     const Json& library() const { return library_; }
     void save_library(const Json& library);
 
-    std::vector<std::string> ids() const;
+    std::vector<std::string> ids() const { return ids("books"); }
     // Nothing if there is no such card, or it is damaged, or a newer program has written it.
-    std::optional<Card> get(const std::string& id) const;
-    // Throws DiskError if it cannot be written; the old card is then still there.
-    void save(Card& card);
+    std::optional<Card> get(const std::string& id) const { return get("books", id); }
+    // Throws DiskError if it cannot be written; the old card is then still there. durable: see Disk::write().
+    void save(Card& card, bool durable = true);
+
+    // Books taken out of the library: their cards are kept aside.
+    std::vector<std::string> removed_ids() const { return ids("removed"); }
+    std::optional<Card> get_removed(const std::string& id) const { return get("removed", id); }
+    void remove(const std::string& id);
+    // The card gets back under this name; it must be free, see is_free().
+    void restore(const std::string& id);
+    // Forgets a removed card, after save() has put it back among the others.
+    void forget_removed(const std::string& id) { disk_.remove(file("removed", id)); }
+    // An empty file is what a power failure has left: there is no card in it.
+    bool is_free(const std::string& id) const;
+
+    Path card_file(const std::string& id) const { return file("books", id); }
+    Path removed_dir() const { return root_ / "removed"; }
 
 private:
+    std::vector<std::string> ids(const char* folder) const;
+    std::optional<Card> get(const char* folder, const std::string& id) const;
     Path file(const char* folder, const std::string& id) const { return root_ / folder / path_of(id + ".json"); }
 
     Disk& disk_;

@@ -4,6 +4,8 @@
 
 #include <optional>
 
+#include "encodings.h"
+
 namespace dorli {
 
 namespace {
@@ -14,11 +16,14 @@ std::string message(zip_error_t* e) {
     return out;
 }
 
-// Throws ZipError.
-std::shared_ptr<void> open_archive(std::string_view data) {
+constexpr const char* empty_file = "the file is empty";     // for libzip it is an archive without files
+
+// Throws ZipError. make gives a source of libzip.
+template <class Make>
+std::shared_ptr<void> open_source(Make make) {
     zip_error_t error;
     zip_error_init(&error);
-    zip_source_t* source = zip_source_buffer_create(data.data(), data.size(), 0, &error);
+    zip_source_t* source = make(&error);
     if (!source) throw ZipError(message(&error));
     zip_t* archive = zip_open_from_source(source, ZIP_RDONLY, &error);
     if (!archive) {
@@ -27,6 +32,20 @@ std::shared_ptr<void> open_archive(std::string_view data) {
     }
     zip_error_fini(&error);
     return std::shared_ptr<void>(archive, [](void* a) { zip_discard(static_cast<zip_t*>(a)); });
+}
+
+std::shared_ptr<void> open_archive(std::string_view data) {
+    return open_source([&](zip_error_t* e) { return zip_source_buffer_create(data.data(), data.size(), 0, e); });
+}
+
+std::shared_ptr<void> open_file(const Path& path) {
+    return open_source([&](zip_error_t* e) {
+#ifdef _WIN32
+        return zip_source_win32w_create(path.c_str(), 0, 0, e);
+#else
+        return zip_source_file_create(path.c_str(), 0, 0, e);
+#endif
+    });
 }
 
 // The archive with a new end, made by its list of files. Nothing if there is no list. If bytes were lost or added in
@@ -76,7 +95,25 @@ std::optional<std::string> repaired(std::string_view data, bool move) {
 
 }  // namespace
 
-Zip::Zip(std::string_view data, std::size_t limit) : left_(limit) {
+Zip::Zip(std::string_view data, std::size_t limit) : left_(limit) { open(data); }
+
+Zip::Zip(OnDisk file) : left_(max_unpacked) {
+    const Path& path = file.path;
+    const FileStamp stamp = file_stamp(path);       // the reason why it cannot be read is better from here
+    if (stamp.size == 0) throw ZipError(empty_file);
+    try {
+        archives_.push_back(open_file(path));
+    } catch (const ZipError&) {
+        if (stamp.size > static_cast<std::int64_t>(max_unpacked)) throw;
+        whole_ = read_file(path);
+        open(whole_);
+        return;
+    }
+    list();
+}
+
+void Zip::open(std::string_view data) {
+    if (data.empty()) throw ZipError(empty_file);
     try {
         archives_.push_back(open_archive(data));
     } catch (const ZipError&) {         // some of the files may still be whole
@@ -91,6 +128,10 @@ Zip::Zip(std::string_view data, std::size_t limit) : left_(limit) {
         }
         if (archives_.empty()) throw;
     }
+    list();
+}
+
+void Zip::list() {
     auto* archive = static_cast<zip_t*>(archives_[0].get());
     const zip_int64_t count = zip_get_num_entries(archive, 0);
     for (zip_int64_t i = 0; i < count; ++i) {
@@ -101,12 +142,39 @@ Zip::Zip(std::string_view data, std::size_t limit) : left_(limit) {
     }
 }
 
+std::vector<Zip::Item> Zip::items() const {
+    auto* archive = static_cast<zip_t*>(archives_[0].get());
+    std::vector<Item> out;
+    const auto count = static_cast<zip_uint64_t>(zip_get_num_entries(archive, 0));
+    for (zip_uint64_t i = 0; i < count; ++i) {
+        const char* raw = zip_get_name(archive, i, ZIP_FL_ENC_RAW);
+        if (!raw) continue;
+        const std::string name = is_utf8(raw) ? raw : to_utf8(decode_text(raw, "cp866", OnError::replace));
+        const char* strict = zip_get_name(archive, i, ZIP_FL_ENC_STRICT);
+        zip_stat_t stat;
+        zip_stat_init(&stat);
+        const bool sized = zip_stat_index(archive, i, 0, &stat) == 0 && (stat.valid & ZIP_STAT_SIZE);
+        out.push_back({static_cast<std::size_t>(i), strict ? strict : name, name, sized ? stat.size : 0});
+    }
+    return out;
+}
+
 std::string Zip::read(TextView name) {
     const auto it = index_.find(Text(name));
     if (it == index_.end()) throw ZipError("There is no item named '" + to_utf8(name) + "' in the archive");
+    return read_index(it->second);
+}
+
+std::string Zip::read_item(const Item& item, std::size_t limit) {
+    left_ = limit;
+    if (item.size > limit) throw ZipTooLarge("the archive unpacks into too much data");
+    return read_index(item.index);
+}
+
+std::string Zip::read_index(std::size_t index) {
     for (std::size_t i = 0;; ++i) {
         try {
-            return read_from(archives_[i].get(), it->second);
+            return read_from(archives_[i].get(), index);
         } catch (const ZipTooLarge&) {
             throw;
         } catch (const ZipError&) {

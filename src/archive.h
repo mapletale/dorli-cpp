@@ -1,6 +1,7 @@
 // Reading ZIP archives: books come in them, and some kinds of books are archives themselves.
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -8,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "disk.h"
 #include "text.h"
 
 namespace dorli {
@@ -28,14 +30,36 @@ public:
     // data must live as long as the object. limit: bytes that all the calls of read() together may give.
     explicit Zip(std::string_view data, std::size_t limit = max_unpacked);
 
+    // Reads from the disk, so the size of the archive does not matter. Throws DiskError too. A damaged archive that is
+    // not too large is read as well as it can be.
+    struct OnDisk {
+        const Path& path;
+    };
+    explicit Zip(OnDisk file);
+
+    // Every file, also those with the same name.
+    struct Item {
+        std::size_t index;
+        std::string member;     // its name by the rules of ZIP, as in the cards of Dornix Library
+        std::string name;       // for people: archives often hold names in UTF-8 or CP866 and do not say so
+        std::uint64_t size;     // as the archive tells
+    };
+    std::vector<Item> items() const;
+    // The limit is for every call here. Throws ZipError.
+    std::string read_item(const Item& item, std::size_t limit = max_unpacked);
+
     const std::vector<Text>& names() const { return names_; }
     bool has(TextView name) const { return index_.contains(Text(name)); }
     // Throws ZipError if there is no such file or it is damaged.
     std::string read(TextView name);
 
 private:
+    void open(std::string_view data);
+    void list();
+    std::string read_index(std::size_t index);
     std::string read_from(void* archive, std::size_t index);
 
+    std::string whole_;         // a damaged archive from the disk
     std::vector<std::shared_ptr<std::string>> repaired_;    // copies of a damaged archive; archives_ look into them
     std::vector<std::shared_ptr<void>> archives_;           // the same files; a damaged one is tried in all of them
     std::vector<Text> names_;

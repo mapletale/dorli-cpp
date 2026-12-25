@@ -7,6 +7,7 @@
 | [zlib](https://zlib.net) | used by libzip | Zlib |
 | [PCRE2](https://github.com/PCRE2Project/pcre2) | regular expressions | BSD-3-Clause with an exception |
 | [nlohmann/json](https://github.com/nlohmann/json) | cards in JSON | MIT |
+| [SQLite](https://sqlite.org) | the index of the library | public domain |
 | [utf8proc](https://github.com/JuliaLang/utf8proc) | characters, their width and kind | MIT, and the Unicode data license |
 
 `src/html_parser.cpp` follows `html/parser.py` of [Python](https://www.python.org) 3.13, and the tables in

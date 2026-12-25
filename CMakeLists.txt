@@ -37,6 +37,7 @@ endif()
 
 find_package(nlohmann_json 3.11 CONFIG REQUIRED)
 find_package(EXPAT REQUIRED)
+find_package(SQLite3 REQUIRED)
 
 # vcpkg has CMake packages for libzip and PCRE2; those of Linux distributions are not always whole.
 if(DEFINED VCPKG_TARGET_TRIPLET)
@@ -90,10 +91,16 @@ add_library(dorli_core STATIC
   src/input.cpp
   src/input_windows.cpp
   src/json.cpp
+  src/library.cpp
   src/parsing.cpp
   src/regex.cpp
+  src/scan.cpp
   src/screen.cpp
+  src/search.cpp
+  src/sha256.cpp
+  src/sqlite.cpp
   src/text.cpp
+  src/times.cpp
   src/unicode.cpp
   src/xml.cpp
   $<IF:$<PLATFORM_ID:Windows>,src/disk_windows.cpp,src/disk_posix.cpp>
@@ -101,9 +108,9 @@ add_library(dorli_core STATIC
 target_include_directories(dorli_core PUBLIC src)
 target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}-dev")
 target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json 
-                      PRIVATE EXPAT::EXPAT ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
+                      PRIVATE EXPAT::EXPAT SQLite::SQLite3 ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
 
-add_executable(dorli-cpp src/main.cpp src/input_test.cpp)
+add_executable(dorli-cpp src/main.cpp src/commands.cpp src/input_test.cpp)
 target_link_libraries(dorli-cpp PRIVATE dorli_core)
 install(TARGETS dorli-cpp RUNTIME)
 
@@ -118,13 +125,18 @@ if(DORLI_TESTS)
     tests/unit/test_input.cpp
     tests/unit/test_input_windows.cpp
     tests/unit/test_json.cpp
+    tests/unit/test_library.cpp
+    tests/unit/test_scan.cpp
     tests/unit/test_screen.cpp
+    tests/unit/test_search.cpp
     tests/unit/test_unicode.cpp)
   target_link_libraries(unit_tests PRIVATE dorli_core Catch2::Catch2WithMain ${DORLI_ZIP})
   target_compile_definitions(unit_tests PRIVATE DORLI_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
   add_test(NAME unit COMMAND unit_tests)
   add_executable(book_dump tools/book_dump.cpp)
   target_link_libraries(book_dump PRIVATE dorli_core)
+  add_executable(library_dump tools/library_dump.cpp)
+  target_link_libraries(library_dump PRIVATE dorli_core)
 endif()
 
 if(DORLI_FUZZ)

@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "commands.h"
 #include "input_test.h"
 
 #ifdef _WIN32
@@ -16,6 +17,9 @@ constexpr const char* usage =
     "\n"
     "  -h, --help          show this help\n"
     "  -V, --version       show the version\n"
+    "  --scan [FOLDER...]  add these folders to the library and look for books in all its folders\n"
+    "  --add FILE...       add single files: books or ZIP archives with books\n"
+    "  --find QUERY        show the books that match, for example: --find \"author:tolstoy -status:finished\"\n"
     "  --input-test FILE   try the keyboard of this terminal; F2 saves the text into FILE\n";
 
 int run(const std::vector<std::string>& args) {
@@ -28,6 +32,9 @@ int run(const std::vector<std::string>& args) {
         return 0;
     }
     if (args.size() == 2 && args[0] == "--input-test") return dorli::input_test(args[1]);
+    if (!args.empty() && args[0] == "--scan") return dorli::scan_command({args.begin() + 1, args.end()});
+    if (args.size() > 1 && args[0] == "--add") return dorli::add_command({args.begin() + 1, args.end()});
+    if (args.size() == 2 && args[0] == "--find") return dorli::find_command(args[1]);
     std::cerr << usage;
     return 2;
 }
@@ -53,7 +60,12 @@ int wmain(int argc, wchar_t** argv) {
         arg.pop_back();
         args.push_back(std::move(arg));
     }
-    return guarded(args);
+    const UINT code_page = GetConsoleOutputCP();
+    SetConsoleOutputCP(CP_UTF8);
+    const int result = guarded(args);
+    std::cout.flush();
+    SetConsoleOutputCP(code_page);
+    return result;
 }
 #else
 int main(int argc, char** argv) { return guarded({argv + 1, argv + argc}); }

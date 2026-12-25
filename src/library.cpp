@@ -1,0 +1,607 @@
+#include "library.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+#include "regex.h"
+#include "text.h"
+#include "times.h"
+
+namespace dorli {
+
+namespace {
+
+// It has to grow when the tables change, and when the program begins to read new kinds of files: those that could
+// not be read before are tried again then.
+constexpr int index_version = 1;
+constexpr std::array<std::string_view, 10> fields = {"title", "authors", "series", "number", "year",
+                                                     "lang", "publisher", "isbn", "genres", "annotation"};
+constexpr std::chrono::seconds commit_every{1};
+
+constexpr const char* schema = R"(
+CREATE TABLE books(id TEXT PRIMARY KEY, title TEXT, authors TEXT, sort TEXT, series TEXT, number TEXT, year TEXT,
+  format TEXT, percent REAL, status TEXT, rating INTEGER, added TEXT, opened TEXT, missing INTEGER, drm INTEGER,
+  search TEXT, tags TEXT, genres TEXT, lang TEXT, publisher TEXT, isbn TEXT, note TEXT, files TEXT, notes INTEGER,
+  comments TEXT, ai INTEGER, fame INTEGER, age TEXT, author_key TEXT, series_key TEXT, title_key TEXT, number_key REAL,
+  card_time INTEGER, card_size INTEGER);
+CREATE TABLE files(sha TEXT PRIMARY KEY, book TEXT, size INTEGER);
+CREATE TABLE locations(path TEXT, member TEXT, size INTEGER, time INTEGER, sha TEXT, book TEXT);
+CREATE INDEX location_path ON locations(path);
+CREATE INDEX location_book ON locations(book);
+CREATE INDEX file_book ON files(book);
+CREATE TABLE rejected(path TEXT PRIMARY KEY, size INTEGER, time INTEGER, problems TEXT);
+CREATE TABLE unfinished(path TEXT PRIMARY KEY);
+)";
+
+bool is_field(std::string_view name) { return std::find(fields.begin(), fields.end(), name) != fields.end(); }
+bool is_list(std::string_view name) { return name == "authors" || name == "genres" || name == "tags"; }
+
+std::string joined(const std::vector<std::string>& parts, std::string_view between) {
+    std::string out;
+    for (const std::string& p : parts) {
+        if (&p != &parts.front()) out += between;
+        out += p;
+    }
+    return out;
+}
+
+// Bytes of a file name that are not text cannot be shown.
+std::string plain(std::string_view text) {
+    Text out = from_utf8(text);
+    for (char32_t& c : out) {
+        if (c >= 0xD800 && c < 0xE000) c = U'?';
+    }
+    return to_utf8(out);
+}
+
+std::string file_name(const std::string& path) {
+#ifdef _WIN32
+    const std::size_t slash = path.find_last_of("/\\");
+#else
+    const std::size_t slash = path.rfind('/');
+#endif
+    return slash == path.npos ? path : path.substr(slash + 1);
+}
+
+std::string text_of(const Json& data, const char* key) {
+    const auto i = data.find(key);
+    return i != data.end() && i->is_string() ? i->get<std::string>() : std::string();
+}
+
+double percent_of(const Json& card) {
+    const Json& place = card["position"];
+    if (!place.is_object() || !place.contains("percent") || !place["percent"].is_number()) return 0;
+    const double n = place["percent"].get<double>();
+    return std::isnan(n) ? 0 : std::clamp(n, 0.0, 100.0);
+}
+
+std::string sort_name(const Json& card) {
+    std::vector<std::string> names;
+    if (card["edits"].contains("authors")) {
+        for (const auto& a : card_list(card, "authors")) names.push_back(surname_first(a));
+    } else {
+        const Json& meta = card["meta"];
+        for (const char* key : {"sort", "authors"}) {
+            if (names.empty() && meta.contains(key) && meta[key].is_array()) names = meta[key].get<std::vector<std::string>>();
+        }
+    }
+    return joined(names, ", ");
+}
+
+// 8, 8.0, "8/10", "12+" and "12-15 years" -> the first number, or nothing if it is out of the range.
+std::optional<int> opinion(const Json& data, const char* key, int low, int high) {
+    static const Regex number("(?<![" DORLI_RE_D ".])-?[" DORLI_RE_D "]+(?:[.,][" DORLI_RE_D "]+)?");
+    const auto i = data.find(key);
+    if (i == data.end() || !(i->is_string() || i->is_number())) return std::nullopt;
+    const Text text = from_utf8(i->is_string() ? i->get<std::string>() : i->dump());
+    const auto m = number.search(text);
+    if (!m || (*m)[0].size() > 8 || (*m)[0].starts_with(U"-")) return std::nullopt;
+    double n = 0, part = 0;
+    for (const char32_t c : (*m)[0]) {
+        if (!is_digit(c)) {
+            part = 1;
+        } else if (part == 0) {
+            n = n * 10 + digit_value(c);
+        } else {
+            n += digit_value(c) * (part /= 10);
+        }
+    }
+    const int whole = static_cast<int>(n + 0.5);
+    return low <= whole && whole <= high ? std::optional(whole) : std::nullopt;
+}
+
+Row row_of(const Json& card) {
+    Row r;
+    r.id = card["id"];
+    r.title = plain(card_text(card, "title"));
+    r.authors = plain(joined(card_list(card, "authors"), ", "));
+    r.sort = plain(sort_name(card));
+    r.series = plain(card_text(card, "series"));
+    r.number = plain(card_text(card, "number"));
+    r.year = plain(card_text(card, "year"));
+    r.format = plain(text_of(card["files"][0], "type"));
+    r.percent = percent_of(card);
+    r.status = plain(text_of(card, "status"));
+    r.rating = card["rating"].get<int>();
+    r.added = plain(text_of(card, "added"));
+    r.opened = plain(text_of(card, "opened"));
+    std::vector<std::string> names;
+    for (const Json& f : card["files"]) {
+        if (const auto drm = f.find("drm"); drm != f.end() && drm->is_boolean() && drm->get<bool>()) r.drm = true;
+        for (const Json& l : f["locations"]) {
+            const Location at = location_of(l);
+            names.push_back(file_name(at.member.empty() ? at.path : at.member));
+        }
+    }
+    r.files = plain(joined(names, "\n"));
+    const auto tags = card_list(card, "tags"), genres = card_list(card, "genres");
+    r.tags = plain(joined(tags, "\n"));
+    r.genres = plain(joined(genres, "\n"));
+    r.search = fold(plain(r.title + "\n" + r.authors + "\n" + r.series + "\n" + joined(tags, " ") + "\n" +
+                          joined(genres, " ") + "\n" + r.files));
+    r.lang = plain(card_text(card, "lang"));
+    r.publisher = plain(card_text(card, "publisher"));
+    r.isbn = plain(card_text(card, "isbn"));
+    r.note = plain(text_of(card, "note"));
+    std::vector<std::string> comments;
+    for (const Json& n : card["bookmarks"]) comments.push_back(text_of(n, "name") + "\n" + text_of(n["place"], "exact"));
+    for (const Json& n : card["highlights"]) {
+        std::vector<std::string> parts;
+        for (const Json& a : n["parts"]) parts.push_back(text_of(a, "exact"));
+        comments.push_back(text_of(n, "comment") + "\n" + joined(parts, "\n"));
+    }
+    r.notes = static_cast<int>(comments.size());
+    r.comments = plain(joined(comments, "\n"));
+    if (const auto a = card.find("assessment"); a != card.end() && a->is_object()) {
+        r.ai = opinion(*a, "score", 1, 10).value_or(0);
+        r.fame = opinion(*a, "fame", 1, 5).value_or(0);
+        if (const auto age = opinion(*a, "age", 0, 21)) r.age = std::to_string(*age);
+    }
+    set_keys(r);
+    return r;
+}
+
+Json meta_of(const BookInfo& i) {
+    return {{"title", i.title},   {"authors", i.authors},     {"series", i.series}, {"number", i.number},
+            {"year", i.year},     {"lang", i.lang},           {"publisher", i.publisher}, {"isbn", i.isbn},
+            {"genres", i.genres}, {"annotation", i.annotation}, {"sort", i.sort}};
+}
+
+Json new_card(const BookInfo& info, const std::string& sha, std::int64_t size, const Location& location) {
+    return {{"format", card_format},
+            {"id", sha.substr(0, 32)},
+            {"added", utc_now()},
+            {"opened", ""},
+            {"meta", meta_of(info)},
+            {"edits", Json::object()},
+            {"status", "new"},
+            {"rating", info.rating},
+            {"tags", info.tags},
+            {"note", ""},
+            {"files", Json::array({Json{{"sha256", sha},
+                                        {"size", size},
+                                        {"type", info.format},
+                                        {"drm", info.drm},
+                                        {"locations", Json::array({to_json(location)})}}})},
+            {"position", nullptr},
+            {"bookmarks", Json::array()},
+            {"highlights", Json::array()},
+            {"corrections", Json::array()}};
+}
+
+// Is there anything in the card that the file of the book does not have? Such a card is never saved in a hurry.
+bool is_precious(const Json& card) {
+    const auto filled = [&](const char* key) {
+        const auto i = card.find(key);
+        return i != card.end() && !i->is_null() && !i->empty();
+    };
+    return !card["edits"].empty() || !card["tags"].empty() || !text_of(card, "note").empty() || card["rating"] != 0 ||
+           text_of(card, "status") != "new" || !text_of(card, "opened").empty() || filled("position") || filled("bookmarks") ||
+           filled("highlights") || filled("corrections") || filled("assessment");
+}
+
+void add_location(Json& card, const std::string& sha, const Location& location) {
+    for (Json& f : card["files"]) {
+        if (f["sha256"] != sha) continue;
+        Json& places = f["locations"];
+        const auto same = std::find_if(places.begin(), places.end(),
+                                       [&](const Json& x) { return location_of(x).same_place(location); });
+        if (same != places.end()) {
+            *same = to_json(location);
+        } else {
+            places.push_back(to_json(location));
+        }
+    }
+}
+
+const std::string select_rows =
+    "SELECT id, title, authors, sort, series, number, year, format, percent, status, rating, added, opened, missing, drm, "
+    "search, tags, genres, lang, publisher, isbn, note, files, notes, comments, ai, fame, age, author_key, series_key, "
+    "title_key, number_key FROM books";
+
+}  // namespace
+
+// ---------------------------------------------------------------- cards
+Json to_json(const Location& l) { return {{"path", l.path}, {"member", l.member}, {"size", l.size}, {"mtime", l.time}}; }
+
+Location location_of(const Json& data) { return {data["path"], data["member"], data["size"], data["mtime"]}; }
+
+Json card_value(const Json& card, const std::string& field) {
+    for (const char* part : {"edits", "meta"}) {
+        const Json& values = card[part];
+        if (const auto i = values.find(field); i != values.end()) return *i;
+    }
+    if (const auto i = card.find(field); i != card.end()) return *i;
+    return is_list(field) ? Json::array() : Json("");
+}
+
+std::string card_text(const Json& card, const std::string& field) {
+    const Json v = card_value(card, field);
+    return v.is_string() ? v.get<std::string>() : std::string();
+}
+
+std::vector<std::string> card_list(const Json& card, const std::string& field) {
+    std::vector<std::string> out;
+    const Json v = card_value(card, field);
+    if (v.is_array()) {
+        for (const Json& x : v) {
+            if (x.is_string()) out.push_back(x);
+        }
+    }
+    return out;
+}
+
+void set_card_value(Json& card, const std::string& field, const Json& value) {
+    if (!is_field(field)) {
+        card[field] = value;
+        return;
+    }
+    const auto told = card["meta"].find(field);
+    if (told != card["meta"].end() && *told == value) {
+        card["edits"].erase(field);
+    } else {
+        card["edits"][field] = value;
+    }
+}
+
+// ---------------------------------------------------------------- opening
+Library::Library(Disk& disk, Path root, const Progress& progress) : disk_(disk), cards_(disk, std::move(root)) {
+    for (int attempt = 0;; ++attempt) {
+        try {
+            open_index();
+            sync(progress);
+            load();
+            return;
+        } catch (const SqliteError& e) {            // a damaged index: it is made again from the cards
+            if (attempt > 0) throw LibraryError(std::string("the index cannot be made: ") + e.what());
+            drop_index();
+        }
+    }
+}
+
+Library::~Library() {
+    try {
+        if (index_) index_->commit();
+    } catch (const SqliteError&) {      // the next start reads the changed cards again
+    }
+}
+
+void Library::open_index() {
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        index_.emplace(cards_.root() / "index.sqlite");
+        int version = 0;
+        std::int64_t tables = 0;
+        {
+            Query q = index_->query("PRAGMA user_version");
+            if (q.next()) version = static_cast<int>(q.number(0));
+        }
+        {
+            Query q = index_->query("SELECT count(*) FROM sqlite_master");
+            if (q.next()) tables = q.number(0);
+        }
+        if (version == index_version && tables > 0) {
+            Query q = index_->query("PRAGMA quick_check(1)");
+            if (q.next() && q.text(0) == "ok") return;
+        } else if (tables == 0) {
+            index_->execute("BEGIN;" + std::string(schema) + "PRAGMA user_version = " + std::to_string(index_version) + ";COMMIT;");
+            return;
+        }
+        drop_index();
+    }
+}
+
+void Library::drop_index() {
+    index_.reset();
+    for (const char* end : {"", "-wal", "-shm", "-journal"}) {
+        disk_.remove(cards_.root() / (std::string("index.sqlite") + end));
+    }
+}
+
+void Library::sync(const Progress& progress) {
+    broken_.clear();
+    std::unordered_map<std::string, FileStamp> known;
+    {
+        Query q = index_->query("SELECT id, card_time, card_size FROM books");
+        while (q.next()) known[q.text(0)] = {q.number(2), q.number(1), true};
+    }
+    std::vector<std::string> todo;
+    for (const std::string& id : cards_.ids()) {
+        const auto i = known.find(id);
+        FileStamp now;
+        try {
+            now = file_stamp(cards_.card_file(id));
+        } catch (const DiskError&) {        // it cannot be read, and get() tells the same
+        }
+        if (i == known.end() || i->second.size != now.size || i->second.time != now.time) todo.push_back(id);
+        if (i != known.end()) known.erase(i);
+    }
+    index_->begin();
+    for (const auto& gone : known) unindex(gone.first);
+    for (std::size_t n = 0; n < todo.size(); ++n) {
+        if (progress && n % 100 == 0) progress(n, todo.size());
+        const auto card = cards_.get(todo[n]);
+        if (card) {
+            put_index(card->data);
+        } else {
+            unindex(todo[n]);
+            broken_.push_back(todo[n] + ".json");
+        }
+        tick();
+    }
+    commit();
+}
+
+void Library::load() {
+    rows_.clear();
+    Query q = index_->query(select_rows);
+    while (q.next()) {
+        Row r;
+        int c = 0;
+        const auto text = [&](std::string& to) { to = q.text(c++); };
+        const auto number = [&](int& to) { to = static_cast<int>(q.number(c++)); };
+        for (std::string* s : {&r.id, &r.title, &r.authors, &r.sort, &r.series, &r.number, &r.year, &r.format}) text(*s);
+        r.percent = q.real(c++);
+        text(r.status);
+        number(r.rating);
+        text(r.added);
+        text(r.opened);
+        r.missing = q.number(c++) != 0;
+        r.drm = q.number(c++) != 0;
+        for (std::string* s : {&r.search, &r.tags, &r.genres, &r.lang, &r.publisher, &r.isbn, &r.note, &r.files}) text(*s);
+        number(r.notes);
+        text(r.comments);
+        number(r.ai);
+        number(r.fame);
+        for (std::string* s : {&r.age, &r.author_key, &r.series_key, &r.title_key}) text(*s);
+        r.number_key = q.real(c++);
+        std::string id = r.id;
+        rows_.insert_or_assign(rows_.end(), std::move(id), std::move(r));
+    }
+}
+
+// ---------------------------------------------------------------- the index
+void Library::commit() {
+    index_->commit();
+    committed_ = std::chrono::steady_clock::now();
+}
+
+void Library::tick() {
+    if (std::chrono::steady_clock::now() - committed_ >= commit_every) commit();
+}
+
+void Library::unindex(const std::string& id) {
+    index_->begin();
+    (index_->query("DELETE FROM books WHERE id = ?") << id).run();
+    (index_->query("DELETE FROM files WHERE book = ?") << id).run();
+    (index_->query("DELETE FROM locations WHERE book = ?") << id).run();
+}
+
+void Library::put_index(const Json& card, std::optional<bool> missing) {
+    Row r = row_of(card);
+    const FileStamp stamp = file_stamp(cards_.card_file(r.id));
+    unindex(r.id);
+    if (!missing) {
+        missing = true;
+        for (const Json& f : card["files"]) {
+            for (const Json& l : f["locations"]) {
+                if (*missing && file_exists(path_of(l["path"].get_ref<const std::string&>()))) missing = false;
+            }
+        }
+    }
+    r.missing = *missing;
+    {
+        static const std::string sql = [] {
+            std::string s = "INSERT INTO books VALUES (?";
+            for (int i = 1; i < 34; ++i) s += ", ?";
+            return s + ")";
+        }();
+        Query q = index_->query(sql);
+        q << r.id << r.title << r.authors << r.sort << r.series << r.number << r.year << r.format << r.percent << r.status
+          << r.rating << r.added << r.opened << int{r.missing} << int{r.drm} << r.search << r.tags << r.genres << r.lang
+          << r.publisher << r.isbn << r.note << r.files << r.notes << r.comments << r.ai << r.fame << r.age << r.author_key
+          << r.series_key << r.title_key << r.number_key << stamp.time << stamp.size;
+        q.run();
+    }
+    for (const Json& f : card["files"]) {
+        const std::string& sha = f["sha256"].get_ref<const std::string&>();
+        (index_->query("INSERT OR REPLACE INTO files VALUES (?, ?, ?)") << sha << r.id << f["size"].get<std::int64_t>()).run();
+        for (const Json& x : f["locations"]) {
+            const Location l = location_of(x);
+            (index_->query("INSERT INTO locations VALUES (?, ?, ?, ?, ?, ?)")
+             << l.path << l.member << l.size << l.time << sha << r.id)
+                .run();
+        }
+    }
+    std::string id = r.id;
+    rows_.insert_or_assign(std::move(id), std::move(r));
+}
+
+void Library::save(Card& card, bool hurry, std::optional<bool> missing) {
+    cards_.save(card, !hurry || is_precious(card.data));
+    put_index(card.data, missing);
+}
+
+std::string Library::find_sha(const std::string& sha) {
+    Query q = index_->query("SELECT book FROM files WHERE sha = ?");
+    q << sha;
+    return q.next() ? q.text(0) : std::string();
+}
+
+void Library::set_missing(const std::vector<std::string>& ids) {
+    index_->begin();
+    index_->execute("UPDATE books SET missing = 0 WHERE missing != 0");
+    for (auto& row : rows_) row.second.missing = false;
+    for (const std::string& id : ids) {
+        (index_->query("UPDATE books SET missing = 1 WHERE id = ?") << id).run();
+        if (const auto i = rows_.find(id); i != rows_.end()) i->second.missing = true;
+    }
+}
+
+std::vector<const Row*> Library::find(std::string_view query, Order order, bool reverse) const {
+    const RowTest test = compile_query(query);
+    std::vector<const Row*> out;
+    for (const auto& row : rows_) {
+        if (!test || test(row.second)) out.push_back(&row.second);
+    }
+    sort_rows(out, order, reverse);
+    return out;
+}
+
+// ---------------------------------------------------------------- folders
+std::vector<Folder> Library::folders() const {
+    std::vector<Folder> out;
+    const Json& library = cards_.library();
+    const auto found = library.find("folders");
+    if (found == library.end() || !found->is_array()) return out;
+    for (const Json& f : *found) {
+        if (!f.is_object() || !f.contains("path") || !f["path"].is_string()) continue;
+        const auto texts = f.find("texts");
+        out.push_back({f["path"], texts == f.end() || !texts->is_boolean() || texts->get<bool>()});
+    }
+    return out;
+}
+
+void Library::set_folder(const Folder& folder) {
+    const std::string path = utf8_of(full_path(path_of(folder.path)));
+    Json library = cards_.library();
+    Json& all = library["folders"];
+    if (!all.is_array()) all = Json::array();
+    const auto same = std::find_if(all.begin(), all.end(), [&](const Json& f) { return f.is_object() && f.value("path", Json()) == path; });
+    if (same != all.end()) {
+        (*same)["texts"] = folder.texts;
+    } else {
+        all.push_back({{"path", path}, {"texts", folder.texts}});
+    }
+    cards_.save_library(library);
+}
+
+void Library::drop_folder(const std::string& path) {
+    Json library = cards_.library();
+    Json left = Json::array();
+    for (const Json& f : library["folders"]) {
+        if (!f.is_object() || f.value("path", Json()) != path) left.push_back(f);
+    }
+    library["folders"] = std::move(left);
+    cards_.save_library(library);
+}
+
+// ---------------------------------------------------------------- books
+std::optional<Json> Library::get(const std::string& id) const {
+    auto card = cards_.get(id);
+    return card ? std::optional(std::move(card->data)) : std::nullopt;
+}
+
+Library::AddResult Library::add(const BookInfo& info, const std::string& sha, std::int64_t size, const Location& location,
+                                bool hurry) {
+    if (const std::string id = find_sha(sha); !id.empty()) {
+        if (auto card = cards_.get(id)) {
+            add_location(card->data, sha, location);
+            save(*card, hurry);
+            if (!hurry) commit();
+            return {id, Added::known};
+        }
+    }
+    if (!removed_) {
+        removed_.emplace();
+        for (const std::string& id : cards_.removed_ids()) {
+            if (const auto card = cards_.get_removed(id)) {
+                for (const Json& f : card->data["files"]) (*removed_)[f["sha256"]] = id;
+            }
+        }
+    }
+    const auto aside = removed_->find(sha);
+    const std::string old_id = aside != removed_->end() ? aside->second : "";
+    std::optional<Card> card = old_id.empty() ? std::nullopt : cards_.get_removed(old_id);
+    const Added how = card ? Added::restored : Added::fresh;
+    if (card) {
+        card->mended = card->recovered = false;     // its file does not lie among the others
+        add_location(card->data, sha, location);
+    } else {
+        card = Card{new_card(info, sha, size, location)};
+    }
+    // The first version of the book may live on under this name.
+    const std::string base = card->data["id"];
+    std::string id = base;
+    for (int n = 2; !cards_.is_free(id); ++n) id = base + "-" + std::to_string(n);
+    card->data["id"] = id;
+    save(*card, hurry && how == Added::fresh);
+    if (how == Added::restored) {                   // not before the card is safe at its new place
+        cards_.forget_removed(old_id);
+        removed_.reset();
+    }
+    if (!hurry) commit();
+    return {id, how};
+}
+
+Json Library::update(const std::string& id, const std::function<bool(Json&)>& change, bool hurry) {
+    auto card = cards_.get(id);
+    if (!card) throw LibraryError("the card cannot be read: " + utf8_of(cards_.card_file(id)));
+    if (change(card->data)) {
+        save(*card, hurry);
+        if (!hurry) commit();
+    }
+    return std::move(card->data);
+}
+
+void Library::replace_contents(const std::string& id, const std::string& old_sha, const BookInfo& info, const std::string& sha,
+                               std::int64_t size, const Location& location) {
+    update(id, [&](Json& card) {
+        for (Json& f : card["files"]) {
+            if (f["sha256"] != old_sha) continue;
+            if (!f.contains("previous") || !f["previous"].is_array()) f["previous"] = Json::array();
+            f["previous"].push_back(old_sha);
+            f["sha256"] = sha;
+            f["size"] = size;
+            f["type"] = info.format;
+            f["drm"] = info.drm;
+            f["locations"] = Json::array({to_json(location)});
+        }
+        card["meta"] = meta_of(info);
+        return true;
+    });
+}
+
+void Library::remove(const std::string& id) {
+    cards_.remove(id);
+    removed_.reset();
+    unindex(id);
+    rows_.erase(id);
+    commit();
+}
+
+bool Library::restore(const std::string& id) {
+    const auto card = cards_.get_removed(id);
+    if (!card || !cards_.is_free(id)) return false;
+    for (const Json& f : card->data["files"]) {
+        if (!find_sha(f["sha256"]).empty()) return false;
+    }
+    cards_.restore(id);
+    removed_.reset();
+    put_index(card->data);
+    index_->execute("DELETE FROM rejected");        // its file may have been moved meanwhile
+    commit();
+    return true;
+}
+
+}  // namespace dorli

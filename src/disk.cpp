@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "json.h"
+#include "unicode.h"
+
 #ifdef _WIN32
 #include <process.h>
 #else
@@ -42,20 +45,70 @@ int process_id() {
 DiskError::DiskError(std::error_code code, const Path& path) : std::system_error(code, utf8_of(path)) {}
 
 Path path_of(std::string_view utf8) {
+    Path::string_type out;
+    for (std::size_t i = 0; i < utf8.size();) {
+        const CodePoint cp = decode(utf8, i);
 #ifdef _WIN32
-    return Path(std::u8string(utf8.begin(), utf8.end()));
+        const char32_t c = cp.value >= surrogate_shift + 0xD800 && cp.value < surrogate_shift + 0xE000 ? cp.value - surrogate_shift
+                                                                                                       : cp.value;
+        if (c >= 0x10000) {
+            out += static_cast<wchar_t>(0xD7C0 + (c >> 10));
+            out += static_cast<wchar_t>(0xDC00 + (c & 0x3FF));
+        } else {
+            out += static_cast<wchar_t>(c);
+        }
 #else
-    return Path(std::string(utf8));         // any bytes can be a name there
+        if (cp.value >= surrogate_shift + 0xDC80 && cp.value <= surrogate_shift + 0xDCFF) {
+            out += static_cast<char>(cp.value & 0xFF);
+        } else {
+            out += utf8.substr(i, cp.size);         // a name from the command line can be any bytes
+        }
 #endif
+        i += cp.size;
+    }
+    return Path(std::move(out));
 }
 
 std::string utf8_of(const Path& path) {
+    const auto& name = path.native();
+    std::string out;
 #ifdef _WIN32
-    const std::u8string s = path.u8string();
-    return std::string(s.begin(), s.end());
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        char32_t c = name[i];
+        if (c >= 0xD800 && c < 0xDC00 && i + 1 < name.size() && name[i + 1] >= 0xDC00 && name[i + 1] < 0xE000) {
+            c = 0x10000 + ((c - 0xD800) << 10) + (name[++i] - 0xDC00);
+        } else if (c >= 0xD800 && c < 0xE000) {
+            c += surrogate_shift;
+        }
+        append_utf8(out, c);
+    }
 #else
-    return path.string();
+    for (std::size_t i = 0; i < name.size();) {
+        const CodePoint cp = decode(name, i);
+        for (std::size_t k = i; k < i + cp.size; ++k) {
+            if (cp.valid) {
+                out += name[k];
+            } else {
+                append_utf8(out, surrogate_shift + 0xDC00 + static_cast<unsigned char>(name[k]));
+            }
+        }
+        i += cp.size;
+    }
 #endif
+    return out;
+}
+
+Path full_path(const Path& path) {
+    std::error_code e;
+    Path out = std::filesystem::absolute(path, e);
+    out = (e ? path : out).lexically_normal();
+    out.make_preferred();
+    return out.has_filename() || out == out.root_path() ? out : out.parent_path();
+}
+
+bool file_exists(const Path& path) {
+    std::error_code e;
+    return std::filesystem::exists(path, e);
 }
 
 void Disk::make_dirs(const Path& path) {

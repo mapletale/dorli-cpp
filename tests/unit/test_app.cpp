@@ -34,7 +34,7 @@ struct Program {
     Disk disk;
     FakeConsole console;
     FakeDesktop desktop;
-    Path books = t.path / "книги", data = t.path / "data", settings = t.path / "settings.json";
+    Path books = t.path / path_of("книги"), data = t.path / "data", settings = t.path / "settings.json";
     std::string last;           // the picture at the end
     std::vector<std::string> pictures;
 
@@ -323,7 +323,7 @@ TEST_CASE("a full disk does not take the text away") {
 TEST_CASE("a file that has moved is shown to the card") {
     Program p;
     p.scan();
-    std::filesystem::rename(p.books / "b.fb2", p.t.path / "другое.fb2");
+    std::filesystem::rename(p.books / "b.fb2", p.t.path / path_of("другое.fb2"));
     p.run("'бета' M-b 'w' Backspace 'другое.fb2' Enter");
     CHECK(p.shows("The file is found"));
     put(p.books / "a.fb2", fb2("Альфа 2"));

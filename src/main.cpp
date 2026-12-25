@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "input_test.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -13,7 +15,8 @@ constexpr const char* usage =
     "Usage: dorli-cpp [OPTION]\n"
     "\n"
     "  -h, --help          show this help\n"
-    "  -V, --version       show the version\n";
+    "  -V, --version       show the version\n"
+    "  --input-test FILE   try the keyboard of this terminal; F2 saves the text into FILE\n";
 
 int run(const std::vector<std::string>& args) {
     if (args.size() == 1 && (args[0] == "-V" || args[0] == "--version")) {
@@ -24,6 +27,7 @@ int run(const std::vector<std::string>& args) {
         std::cout << usage;
         return 0;
     }
+    if (args.size() == 2 && args[0] == "--input-test") return dorli::input_test(args[1]);
     std::cerr << usage;
     return 2;
 }

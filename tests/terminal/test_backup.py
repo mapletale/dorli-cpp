@@ -39,6 +39,13 @@ def edit(folder, title, **values):
             f.write_text(json.dumps(card, ensure_ascii=False), encoding="utf-8")
 
 
+def type_name(t, file):
+    """Enter right after it would be a part of a paste in Windows, and a paste never presses Enter."""
+    t.send(str(file))
+    t.wait_for(file.name)
+    t.picture()
+
+
 def test_the_command_line(dorli, books, tmp_path):
     assert dorli("--version").startswith("dorli-cpp ")
     assert "--restore" in dorli("--help")
@@ -83,18 +90,18 @@ def test_the_library_of_the_python_version_is_found(window, dorli, books, tmp_pa
 
 def test_backup_and_restore_in_the_windows(window, dorli, books, tmp_path):
     dorli("--scan", books, status=1)
-    file = tmp_path / "b.zip"
+    file = tmp_path / "saved.zip"
     t = window(cols=100)
     keys(t, ("", "1 of 4"), (F10, "Scan folders"), ("b", "Save to the file:"))
-    t.send(str(file))
+    type_name(t, file)
     keys(t, (ENTER, "ready and checked"), (ENTER, "1 of 4"))
-    assert not (tmp_path / "b.zip.part").exists()
+    assert not (tmp_path / "saved.zip.part").exists()
     edit(tmp_path / "данные", "Альфа", note="позже")
     keys(t, (F10, "Scan folders"), ("c", "A backup: a ZIP file"), (HOME, "A folder with"))
     if "Dornix Library on this computer" in t.text():
         t.send(DOWN)
     keys(t, (ENTER, "Name:"))
-    t.send(str(file))
+    type_name(t, file)
     keys(t, (ENTER, "replace the library"), ("r", "Replace the library?"), ("y", "The library as it was"), (ENTER, "1 of 4"))
     close(t)
     assert cards(tmp_path)["Альфа"]["note"] == ""

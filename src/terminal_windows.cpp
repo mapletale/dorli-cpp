@@ -34,6 +34,13 @@ struct Terminal::Impl {
     std::vector<Event> others;          // mouse events, in the order in which they came
     DWORD buttons = 0;
     bool closed = false, resized = false;
+    std::pair<int, int> known{0, 0};    // the size of the window that the program knows
+
+    std::pair<int, int> size() const {
+        CONSOLE_SCREEN_BUFFER_INFO info{};
+        if (!GetConsoleScreenBufferInfo(out, &info)) return {80, 24};
+        return {info.srWindow.Right - info.srWindow.Left + 1, info.srWindow.Bottom - info.srWindow.Top + 1};
+    }
 
     bool take_records() {
         std::vector<ConsoleKey> keys;
@@ -111,7 +118,11 @@ struct Terminal::Impl {
         if (closed) return Event::of(Event::Type::closed);
         if (resized) {
             resized = false;
-            return Event::of(Event::Type::resize);
+            // The console also says it when only the buffer has changed, for example for another screen.
+            if (const auto now = size(); now != known) {
+                known = now;
+                return Event::of(Event::Type::resize);
+            }
         }
         return std::nullopt;
     }
@@ -140,11 +151,7 @@ Terminal::~Terminal() {
     SetEvent(done_event);
 }
 
-std::pair<int, int> Terminal::size() const {
-    CONSOLE_SCREEN_BUFFER_INFO info{};
-    if (!GetConsoleScreenBufferInfo(impl_->out, &info)) return {80, 24};
-    return {info.srWindow.Right - info.srWindow.Left + 1, info.srWindow.Bottom - info.srWindow.Top + 1};
-}
+std::pair<int, int> Terminal::size() const { return impl_->known = impl_->size(); }
 
 void Terminal::write(std::string_view text) {
     if (text.empty()) return;

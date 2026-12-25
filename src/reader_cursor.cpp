@@ -188,7 +188,7 @@ std::optional<Json> Reader::note_here() const {
     }
     if (block_of(start) == block_of(end)) {
         for (const BookNotes::Shown& s : notes_.highlights(start.chapter, start.block)) {
-            if (s.start == start.start && s.end == end.start) return notes_.all()[s.note];
+            if (s.start == start.start && s.end == end.start) return std::optional<Json>(std::in_place, notes_.all()[s.note]);
         }
     }
     return std::nullopt;

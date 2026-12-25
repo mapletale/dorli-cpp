@@ -125,7 +125,7 @@ void App::cmd_all_notes() { show_notes(""); }
 void App::show_notes(const std::string& id) {
     const auto chosen = NotesList(*this, id).run();
     reload();
-    if (chosen) read(chosen->first, chosen->second);
+    if (chosen) read(chosen->first, std::optional<Json>(std::in_place, chosen->second));
 }
 
 void App::edit_field(const std::string& id, const std::string& field) { CardWindow(*this, {id}).edit(field); }

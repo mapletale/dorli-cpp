@@ -49,6 +49,12 @@ struct Terminal::Impl {
         return {info.srWindow.Right - info.srWindow.Left + 1, info.srWindow.Bottom - info.srWindow.Top + 1};
     }
 
+    // The console also reports a change when only its buffer is another one, for example for another screen.
+    bool new_size() {
+        if (resized && size() == known) resized = false;
+        return resized;
+    }
+
     bool take_records() {
         std::vector<ConsoleKey> keys;
         DWORD count = 0;
@@ -127,13 +133,10 @@ struct Terminal::Impl {
             return e;
         }
         if (closed) return Event::of(Event::Type::closed);
-        if (resized) {
+        if (new_size()) {
             resized = false;
-            // The console also says it when only the buffer has changed, for example for another screen.
-            if (const auto now = size(); now != known) {
-                known = now;
-                return Event::of(Event::Type::resize);
-            }
+            known = size();
+            return Event::of(Event::Type::resize);
         }
         return std::nullopt;
     }
@@ -198,7 +201,7 @@ std::optional<Event> Terminal::read(int timeout) {
 
 bool Terminal::waiting() {
     impl_->wait(0);
-    return impl_->decoder.waiting() || !impl_->others.empty() || impl_->closed || impl_->resized;
+    return impl_->decoder.waiting() || !impl_->others.empty() || impl_->closed || impl_->new_size();
 }
 
 }  // namespace dorli

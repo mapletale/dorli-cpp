@@ -57,13 +57,16 @@ dorli --find "author:tolstoy year:1860..1870"
 
 ```sh
 dorli --backup cards.zip                                    # all the cards in one file
+dorli --backup-all library.zip                              # the same with the books themselves
 dorli --import ~/.local/share/dorlib                        # adds the cards of Dornix Library, or of a backup
 dorli --restore cards.zip                                   # puts the backup in the place of the library
 ```
 
-The same is in the menu Library. A backup has the cards with notes, tags and places in the books, but not the files of
-the books. Both programs read the backups of each other; what is only in the backup of Dornix Library, such as books and
-dictionaries, is left in it. The library that cards are taken from is only read.
+The same is in the menu Library. A backup has the cards with notes, tags and places in the books, and, if you want, the
+books. Every file of a backup is read again and checked before the backup is called ready. Books of a backup that are not
+on this computer go to the book folder; those that are here are not written again. Both programs read the backups of each
+other; what is only in the backup of Dornix Library, such as dictionaries, is left in it. The library that cards are taken
+from is only read.
 
 An import keeps what is here: other cards fill the empty fields, and notes and tags of both sides stay. It can be
 repeated at any time, and then takes only what is new. A restore makes the library the same as the backup. Before both, the
@@ -71,8 +74,20 @@ present library is saved to `backups` in the folder with the data.
 
 ## Books and data
 
-FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. The files of books are never changed: a card is found
-by the contents of the file, so files can be moved and renamed. The next scan reads only what is new.
+FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR and CHM
+get a card with the facts from the file, and Enter opens them in another program.
+
+"Pack with the notes" in the menu Book makes one `.dlbook` file with the book, its card, notes and highlights. Another
+computer, with this program or with Dornix Library, takes it like any book, and joins the notes with those it has. It is
+an ordinary ZIP archive.
+
+If you agree, new books are copied into one folder, `~/Dorli Library` unless you choose another. Each copy is read back
+and compared with the book. Then you can have the originals deleted: just before that the copy is compared once more, and
+the card that knows it is written to the disk first. The files of a calibre library, of Dornix Library and archives with
+other files in them are never deleted this way.
+
+The files of books are never changed: a card is found by the contents of the file, so files can be moved and renamed.
+The next scan reads only what is new. Facts that calibre has written to `metadata.opf` are used too.
 
 Typing can be tried in your terminal:
 
@@ -121,7 +136,7 @@ On Debian and Ubuntu it can be built without vcpkg:
 
 ```sh
 sudo apt install cmake ninja-build g++ pkg-config libutf8proc-dev nlohmann-json3-dev catch2 \
-  libexpat1-dev libzip-dev libpcre2-dev libsqlite3-dev
+  libexpat1-dev libzip-dev libpcre2-dev libsqlite3-dev zlib1g-dev
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
@@ -162,7 +177,7 @@ python tests/fuzz/seeds.py seeds && mkdir -p found && build-fuzz/fuzz_books -max
 
 A release is made by a tag with the version of `CMakeLists.txt`, such as `v0.1.0`, and its text is in `docs/releases`. The
 archives are built, started on systems where nothing is installed for them, and put into the release of the tag, or into a
-draft if there is none. What only a person can
+draft if there is none. Every system goes on by itself, so a missing Mac does not hold the others. What only a person can
 see is in [docs/manual-checks.md](docs/manual-checks.md).
 
 ## License

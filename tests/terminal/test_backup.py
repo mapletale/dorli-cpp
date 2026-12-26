@@ -92,7 +92,7 @@ def test_backup_and_restore_in_the_windows(window, dorli, books, tmp_path):
     dorli("--scan", books, status=1)
     file = tmp_path / "saved.zip"
     t = window(cols=100)
-    keys(t, ("", "1 of 4"), (F10, "Scan folders"), ("b", "Save to the file:"))
+    keys(t, ("", "1 of 4"), (F10, "Scan folders"), ("b", "With the books"), ("b", "Save to the file:"))
     type_name(t, file)
     keys(t, (ENTER, "ready and checked"), (ENTER, "1 of 4"))
     assert not (tmp_path / "saved.zip.part").exists()
@@ -143,3 +143,20 @@ def test_a_restore_is_killed_at_any_moment(dorli, books, tmp_path):
         assert len(found) == len(written(data))
         seen.add(len(found))
     assert seen
+
+
+def test_the_books_move_to_another_computer(dorli, books, tmp_path):
+    dorli("--scan", books, status=1)
+    file = tmp_path / "вся библиотека.zip"
+    dorli("--backup-all", status=2)
+    assert "Files of books: 4" in dorli("--backup-all", file)
+    with zipfile.ZipFile(file) as z:
+        assert z.testzip() is None
+    before = {p.read_bytes() for p in books.rglob("*") if p.is_file()}
+    books.rename(tmp_path / "gone")
+    assert "Files of books: 4" in dorli("--restore", file, data="другая")
+    copies = [p.read_bytes() for p in (tmp_path / "другая" / "files").rglob("*") if p.is_file()]
+    assert len(copies) >= 4
+    assert dorli("--find", "missing:yes", data="другая") == ""
+    assert sum(c in before for c in copies) >= 1
+    assert "Files of books" not in dorli("--import", file, data="другая")

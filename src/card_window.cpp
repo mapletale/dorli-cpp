@@ -50,7 +50,7 @@ std::vector<std::string> split_list(std::string_view text) {
     return out;
 }
 
-std::string size_text(std::int64_t bytes) {
+std::string short_size(std::int64_t bytes) {
     return bytes < 10240 ? std::to_string(bytes) + " B" : bytes < 10485760 ? std::to_string(bytes / 1024) + " K"
                                                                             : std::to_string(bytes / 1048576) + " M";
 }
@@ -343,7 +343,7 @@ Lines CardWindow::file_lines(int w) const {
         std::vector<Value> about;
         const std::string kind = f["type"];
         if (!kind.empty()) about.push_back({to_utf8(upper(from_utf8(kind))), &f == &shown_.card["files"][0] ? links(shown_.card, "format")[0].query : ""});
-        about.push_back({size_text(f["size"].get<std::int64_t>()), ""});
+        about.push_back({short_size(f["size"].get<std::int64_t>()), ""});
         if (const auto drm = f.find("drm"); drm != f.end() && *drm == true) about.push_back({tr("protected (DRM)"), ""});
         append(out, flow(about, w));
         for (const Json& place : f["locations"]) {

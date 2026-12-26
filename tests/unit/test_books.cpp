@@ -243,3 +243,38 @@ TEST_CASE("The file with facts is found") {
     disk.write(folder.path / path_of("Книга.opf"), "x", false);
     CHECK(sidecar_path(book) == folder.path / path_of("Книга.opf"));
 }
+
+TEST_CASE("Facts of books that other programs open") {
+    using Names = std::vector<std::string>;
+    // The Info dictionary, one that is packed, and an XMP packet.
+    BookInfo info = read_info("x.pdf",
+                              "%PDF-1.4\n1 0 obj\n<< /Title (War \\(and\\) Peace) /Author (Leo Tolstoy; A. Maude) "
+                              "/Keywords (War, Classics) >>\nendobj\ntrailer << /Info 1 0 R >>");
+    CHECK(info.title == "War (and) Peace");
+    CHECK(info.authors == Names{"Leo Tolstoy", "A. Maude"});
+    CHECK(info.genres == Names{"War", "Classics"});
+    CHECK(info.format == "pdf");
+    CHECK(read_info("x.pdf", "%PDF-1.4 1 0 obj <</Title <FEFF041C 0438 0440>>> endobj /Info 1 0 R").title == "Мир");
+    info = read_info("x.pdf",
+                     "%PDF-1.4 <x:xmpmeta xmlns:x='adobe:ns:meta/' xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:r='r'>"
+                     "<dc:title><r:Alt><r:li>Walden</r:li></r:Alt></dc:title>"
+                     "<dc:creator><r:Seq><r:li>H. D. Thoreau</r:li></r:Seq></dc:creator></x:xmpmeta>");
+    CHECK(info.title == "Walden");
+    CHECK(info.authors == Names{"H. D. Thoreau"});
+    // The name of a Word document is not a title.
+    info = read_info("Лем - Солярис.pdf", "%PDF-1.4\n1 0 obj << /Title (Microsoft Word - ch1.doc) >> endobj /Info 1 0 R");
+    CHECK(info.title == "Солярис");
+    CHECK(info.authors == Names{"Лем"});
+    CHECK_THROWS_AS(read_info("x.pdf", "<html>"), BookError);
+
+    info = read_info("x.rtf", "{\\rtf1\\ansi\\ansicpg1251{\\info{\\title \\'cc\\'e8\\'f0}{\\author \\u1051?\\u1077?\\u1084?}}}");
+    CHECK(info.title == "Мир");
+    CHECK(info.authors == Names{"Лем"});
+    CHECK(read_info("x.rtf", "{\\rtf1{\\info{\\title \\u-10179?\\u-8704?}}}").title == "\U0001F600");
+    CHECK(read_info("Имя.rtf", "{\\rtf1\\ansicpg99999{\\info{\\title \\'cc}}}").title == "Имя");
+
+    CHECK(read_info("Lem - Solaris.djv", "AT&TFORM....DJVM").format == "djvu");
+    CHECK(read_info("a.cbz", "PK").title == "a");
+    CHECK_THROWS_AS(read_info("x.djvu", "nothing"), BookError);
+    CHECK_THROWS_AS(read_info("x.mobi", std::string(300, 'x')), BookError);
+}

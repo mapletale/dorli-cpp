@@ -43,10 +43,13 @@ Library, Tags of the library   rename, join and delete tags
 ## Adding books
 F2               scan the folders: only new and changed files
 F3               add one book: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
+PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR and CHM get a card too, and
+Enter opens them in another program.
+A .dlbook file brings its card and notes along.
 Library, Folders which folders are scanned, with or without text files
 A book is recognized by its contents. If its file is moved or renamed,
 the card and the place stay with it after the next scan.
-The files of books are never changed or deleted.
+The files of books are never changed, and deleted only if you say so.
 
 ## The card
 F4               the card of the book, or of all the marked books
@@ -66,13 +69,23 @@ A text is kept on the disk while it is typed. If the program or the
 computer stops, the text is offered the next time:
 Library, Unsaved texts
 
+## Book folder
+New books are copied into one folder of the library, if you agree.
+Then you can have the originals deleted; every copy is checked first.
+Originals stay in calibre libraries, in Dornix Library and in archives
+with other files.
+Library, Book folder     copy the books added before, choose another
+                 folder, switch copying and the question on and off
+Book, Delete the file    the files of one book, the copy too, for good
+
 ## Backup, and cards from another library
-Library, Back up the cards   one ZIP file with all the cards: notes,
-                 tags, places in books. The books are not in it.
+Library, Back up the library   one ZIP file with all the cards: notes,
+                 tags, places in books; with the books or without them
 Library, Bring cards in      from a backup, or from Dornix Library
 Add - what you have here stays, the other cards fill the gaps, notes
 and tags of both sides are kept. It can be repeated at any time.
 Replace - the library becomes the same as the backup.
+Books of the backup that are not on this computer go to the book folder.
 Before both, the present library is saved to its folder "backups".
 
 ## Program
@@ -117,10 +130,13 @@ Ctrl+B, Ctrl+E   показать или скрыть панель тегов, �
 ## Добавление книг
 F2               сканировать папки: только новые и изменённые файлы
 F3               добавить: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
+У PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR и CHM тоже есть карточка,
+а Enter открывает их в другой программе.
+Файл .dlbook приносит с собой карточку и заметки.
 Библиотека, Папки   какие папки сканировать и брать ли текстовые файлы
 Книга узнаётся по содержимому. Если файл переместили или переименовали,
 карточка и место чтения останутся при нём после следующего сканирования.
-Файлы книг никогда не меняются и не удаляются.
+Файлы книг никогда не меняются, а удаляются, только если вы велите.
 
 ## Карточка
 F4               карточка книги или сразу всех отмеченных книг
@@ -140,13 +156,23 @@ Ctrl+V           вставить из буфера обмена
 компьютер остановится, в следующий раз текст будет предложен снова:
 Библиотека, Несохранённые тексты
 
+## Папка книг
+Новые книги копируются в одну папку библиотеки, если вы согласны.
+Потом можно удалить оригиналы; каждая копия сначала проверяется.
+Остаются оригиналы в библиотеке calibre, в Dornix Library и в архивах
+с другими файлами.
+Библиотека, Папка книг   скопировать добавленные раньше, выбрать другую
+                 папку, включить и выключить копирование и вопрос
+Книга, Удалить файл      файлы одной книги, и копию тоже, насовсем
+
 ## Резервная копия и карточки из другой библиотеки
-Библиотека, Резервная копия карточек   один файл ZIP: все карточки
-                 с заметками, тегами и местом в книгах, но без книг
+Библиотека, Резервная копия библиотеки   один файл ZIP: все карточки
+                 с заметками, тегами и местом; с книгами или без них
 Библиотека, Перенести карточки сюда   из копии или из Dornix Library
 Добавить - всё, что есть здесь, останется, другие карточки заполнят
 пробелы, заметки и теги сохранятся с обеих сторон. Можно повторять.
 Заменить - библиотека станет такой, как в копии.
+Книги из копии, которых нет на этом компьютере, попадут в папку книг.
 Перед этим нынешняя библиотека сохраняется в свою папку «backups».
 
 ## Программа
@@ -191,10 +217,14 @@ Bibliothèque, Étiquettes   renommer, réunir et supprimer
 ## Ajouter des livres
 F2               analyser les dossiers : fichiers nouveaux et modifiés
 F3               ajouter : FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
+PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR et CHM ont aussi une fiche ;
+Entrée les ouvre dans un autre programme.
+Un fichier .dlbook apporte sa fiche et ses notes.
 Bibliothèque, Dossiers   quels dossiers, avec ou sans fichiers texte
 Un livre est reconnu à son contenu. Si son fichier est déplacé ou
 renommé, la fiche et la page restent avec lui après l'analyse suivante.
-Les fichiers des livres ne sont jamais modifiés ni supprimés.
+Les fichiers des livres ne sont jamais modifiés, et supprimés seulement
+si vous le demandez.
 
 ## La fiche
 F4               la fiche du livre ou de tous les livres marqués
@@ -214,13 +244,23 @@ Le texte est gardé sur le disque pendant que vous l'écrivez. Si le
 programme ou l'ordinateur s'arrête, il est proposé la fois suivante :
 Bibliothèque, Textes non enregistrés
 
+## Dossier des livres
+Les nouveaux livres sont copiés dans un seul dossier, si vous voulez.
+Les originaux peuvent ensuite être supprimés ; la copie est vérifiée.
+Ils restent dans calibre, dans Dornix Library et dans les archives avec
+d'autres fichiers.
+Bibliothèque, Dossier des livres   copier les livres déjà ajoutés,
+                 changer de dossier, activer la copie et la question
+Livre, Supprimer le fichier   les fichiers d'un livre et sa copie
+
 ## Sauvegarde et fiches d'une autre bibliothèque
-Bibliothèque, Sauvegarder les fiches   un seul fichier ZIP : toutes les
-                 fiches, notes, étiquettes, positions, sans les livres
+Bibliothèque, Sauvegarder la bibliothèque   un seul fichier ZIP : les
+                 fiches, notes, positions ; avec ou sans les livres
 Bibliothèque, Importer des fiches   d'une copie ou de Dornix Library
 Ajouter : ce que vous avez ici reste, les autres fiches comblent les
 vides, les notes des deux côtés sont gardées. On peut recommencer.
 Remplacer : la bibliothèque devient celle de la sauvegarde.
+Les livres absents de cet ordinateur vont dans le dossier des livres.
 Avant cela, la bibliothèque actuelle va dans son dossier « backups ».
 
 ## Programme
@@ -269,6 +309,8 @@ F4, F6, Del              edit the comment, the color; delete
 F3                       comment on the whole book
 F2                       save what is listed as Markdown
 notes:any  comment:word  books with notes, with a word in the notes
+Book, Pack with the notes   one .dlbook file: the book, its card and
+                 notes. On another computer add it like any book.
 
 )";
 
@@ -312,6 +354,8 @@ F4, F6, Del              изменить комментарий, цвет; уд
 F3                       комментарий ко всей книге
 F2                       сохранить список в Markdown
 notes:any  comment:слово книги с заметками, со словом в заметках
+Книга, Упаковать с заметками   один файл .dlbook: книга, карточка и
+                 заметки. На другом компьютере добавьте его как книгу.
 
 )";
 
@@ -355,6 +399,8 @@ F4, F6, Suppr            modifier le commentaire, la couleur ; effacer
 F3                       commentaire sur tout le livre
 F2                       enregistrer la liste en Markdown
 notes:any  comment:mot   livres avec notes, avec un mot dans les notes
+Livre, Réunir avec les notes   un fichier .dlbook : le livre, sa fiche
+                 et ses notes. Ajoutez-le ailleurs comme un livre.
 
 )";
 

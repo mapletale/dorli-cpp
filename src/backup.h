@@ -5,8 +5,9 @@
 //     dorlib-backup.json          {"dorlib_backup": 1, "program", "created", "format", "books", "with_files", "files"}
 //     library/library.json        folders to scan, virtual libraries
 //     library/books/<id>.json     the cards; library/removed/ has the cards of removed books
+//     files/<author>/<name>       the books, if the user wants them, and <name>.opf with the facts that were next to them
 //
-// The files of the books are not in the backups made here. What another library holds is only read.
+// What another library holds is only read.
 #pragma once
 
 #include <functional>
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "archive.h"
+#include "bookfolder.h"
 #include "library.h"
 
 namespace dorli {
@@ -25,11 +27,13 @@ using Watch = std::function<bool(std::size_t done, std::size_t total)>;
 struct BackupResult {
     std::size_t books = 0;
     std::int64_t size = 0;                  // of the archive
+    std::size_t files = 0;                  // of books
     std::vector<std::string> unread;        // files of cards that the disk does not give
+    std::vector<std::string> missing;       // titles of the books whose files were not found
 };
 // The file is complete and checked when this returns; until then an older file with its name stays as it was.
 // Nothing if the work was stopped. Throws LibraryError and DiskError.
-std::optional<BackupResult> back_up(Library& library, const Path& file, const Watch& watch = {});
+std::optional<BackupResult> back_up(Library& library, const Path& file, const Watch& watch = {}, bool with_files = false);
 
 // A backup, or the folder of another library, opened for reading.
 class OtherLibrary {
@@ -49,6 +53,9 @@ public:
     std::string read(const Item& item);
     // Nothing if it is damaged, or a newer program has written it.
     std::optional<Json> card(const Item& item);
+    // A book of the archive by its SHA-256. Nothing if it is not there or damaged.
+    std::optional<FoundBook> book(const std::string& sha);
+    std::int64_t files_size() const { return files_size_; }         // of the books, unpacked
 
 private:
     void open_archive(const Path& file);
@@ -63,22 +70,32 @@ private:
     Json library_;
     std::string created_;
     bool with_files_ = false;
+    std::map<std::string, std::string> files_;                      // SHA-256 -> member
+    std::int64_t files_size_ = 0;
 };
 
 struct ImportResult {
     std::size_t fresh = 0, changed = 0, same = 0;
     std::size_t removed = 0;                // books that the user has removed here: they stay removed
     std::size_t folders = 0, virtual_libraries = 0;
+    std::size_t files = 0;                  // books taken out of the archive
+    std::vector<std::string> missing;       // titles of the books that have no file here
     std::vector<std::string> unread;        // cards that are damaged there
     Path saved;                             // the backup of the library as it was; empty if there was nothing in it
     bool whole = true;                      // false if the work was stopped; what was taken stays
 };
 // Adds the cards to the library, see Library::take(). It can be done again at any time: nothing comes twice.
-ImportResult import_cards(Library& library, OtherLibrary& other, const Watch& watch = {});
+// books: the book folder for the files of an archive that has them. A book that is here already is not written again.
+ImportResult import_cards(Library& library, OtherLibrary& other, const Watch& watch = {}, const Path& books = {});
 
+struct RestoreResult {
+    Path saved;                             // the backup of the library as it was; empty if there was nothing in it
+    std::size_t files = 0;                  // books taken out of the archive
+    std::vector<std::string> missing;       // titles of the books that have no file here
+};
 // Puts the other library in the place of this one. All the rows are gone after it. Until the end nothing is changed;
-// nothing at all if the work was stopped, and then there is no result. Returns the backup of the library as it was.
-std::optional<Path> restore_cards(Library& library, OtherLibrary& other, const Watch& watch = {});
+// nothing at all if the work was stopped, and then there is no result.
+std::optional<RestoreResult> restore_cards(Library& library, OtherLibrary& other, const Watch& watch = {}, const Path& books = {});
 
 // The folder where Dornix Library keeps its library, if there is one on this computer.
 std::optional<Path> dornix_library();

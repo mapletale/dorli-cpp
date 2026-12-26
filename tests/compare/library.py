@@ -102,11 +102,22 @@ class Test:
         self.ours.close()
 
     # ------------------------------------------------------------ the disk
+    @staticmethod
+    def is_refused(name, data):
+        """A PDF with a damaged table of small objects gets a card only here, see compare.py."""
+        from dorlib import bookinfo, books
+        try:
+            return name.endswith(".pdf") and not bookinfo.read(name, data)
+        except books.BookError:
+            return True
+
     def book(self):
         """(extension, data) of a small readable book."""
         while True:
             self.number += 1
             name, data, bad = samples.make(self.number)
+            if self.is_refused(name, data):
+                continue
             if not name.endswith((".epub", ".docx", ".odt", ".zip")) or not bad:
                 return name.rsplit(".", 1)[-1] if not name.endswith(".fb2.zip") else "fb2.zip", data
 
@@ -164,13 +175,15 @@ class Test:
                 if ext != "fb2.zip" and r.random() < 0.15:
                     self.write(os.path.splitext(path)[0] + ".opf", samples.Maker(self.number).opf()
                                if hasattr(samples.Maker, "opf") else OPF.encode())
-            elif n < 0.55:
+            elif n < 0.5:
                 self.write(self.new_name("zip"), self.archive())
+            elif n < 0.6:
+                self.pack(self.new_name("dlbook"))
             else:
                 path = r.choice(files)
                 if not os.path.exists(path):
                     continue
-                if n < 0.65:
+                if n < 0.67:
                     os.remove(path)
                 elif n < 0.75:
                     shutil.copy(path, self.new_name(path.rsplit(".", 1)[-1]))
@@ -182,6 +195,54 @@ class Test:
                     self.write(path, self.archive())
                 else:
                     self.write(path, self.book()[1])
+
+    def pack(self, path):
+        """A book with a card and notes, written by one of the programs."""
+        from dorlib import dlbook, scan
+        r = self.r
+        ext, data = self.book()
+        name, cards = "x." + ext.replace("fb2.zip", "fb2"), [self.theirs.lib.get(row.id) for row in self.theirs.lib.rows()]
+        if ext == "fb2.zip":
+            data = b"<FictionBook><body><section><p>%d</p></section></body></FictionBook>" % self.number
+        card = {"meta": {}, "edits": {}, "id": "x", "format": 1}
+        if cards and r.random() < 0.7:
+            card = r.choice(cards)
+            for _f, place in self.theirs.library.locations(card):
+                if os.path.exists(place["path"]) and r.random() < 0.9:
+                    try:
+                        name, data = scan.read_member(place["path"], place["member"])
+                        break
+                    except (KeyError, OSError, zipfile.BadZipFile):
+                        pass
+        # The reference sorts by the authors of the file then, and this program by those of the card.
+        card["meta"].pop("authors", None)
+        for f in r.sample(["title", "authors", "series", "genres", "note", "tags", "rating", "status", "position", "assessment",
+                           "highlights", "bookmarks"], r.randint(0, 6)):
+            self.theirs.library.set_value(card, f, self.junk() if r.random() < 0.3 else self.value(f))
+        self.log.append("pack %s %s" % (name, card))
+        cover, personal = r.choice([None, ("png", b"x")]), r.random() < 0.5
+        self.log.append("write " + path)
+        if r.random() < 0.5:
+            dlbook.write(path, card, name, data, cover, personal)
+        else:
+            source = os.path.join(self.root, "packed")
+            pathlib.Path(source).write_bytes(data)
+            self.ours("pack", path=path, card=card, name=name, source=source, cover=cover and cover[0], personal=personal)
+        with open(path, "rb") as f:
+            packed = f.read()
+        if r.random() < 0.1:
+            packed = packed.replace(*r.choice([(b"dlbook.json", b"dlbook.jsoN"), (b"card.json", b"cart.json"), (b"book/", b"cook/")]))
+        self.write(path, packed)
+
+    def junk(self, depth=2):
+        r = self.r
+        if depth and r.random() < 0.6:
+            keys = ["id", "place", "parts", "chapter", "block", "start", "exact", "percent", "color", "score", "similar", "title",
+                    "author", "date", "genres", "knowledge", "series", "number", "summary"]
+            return r.choice([[self.junk(depth - 1) for _i in range(r.randint(0, 3))],
+                             {k: self.junk(depth - 1) for k in r.sample(keys, r.randint(0, 6))}])
+        return r.choice([None, True, 0, 1, 7, -3, 2.5, 1e30, "", " ", "x", "good", "5/10", "a; b;a", " **bold**\n", "2025-01-02",
+                         "none", "ЁЖ, ёж ,#x", "y" * 2000])
 
     def write(self, path, data):
         self.log.append("write " + path)
@@ -216,13 +277,16 @@ class Test:
             return [{"id": str(i), "created": "", "changed": "", "color": "blue", "comment": self.words(), "chapter": "",
                      "percent": 1, "parts": [{"chapter": 0, "block": 0, "start": 0, "end": 3, "exact": self.words(2)}]}
                     for i in range(r.randint(0, 2))]
+        if field == "bookmarks":
+            return [{"id": str(i), "created": "", "changed": r.choice(["", "2025-01-01T00:00:00Z"]), "name": self.words(),
+                     "chapter": "", "percent": 2.5, "place": {"chapter": 0, "block": i, "start": 1}} for i in range(r.randint(0, 2))]
         return self.words()
 
     def change_cards(self):
         ids = sorted(r.id for r in self.theirs.lib.rows())
         for book in self.r.sample(ids, min(len(ids), self.r.randint(0, 3))):
             fields = ["title", "authors", "series", "number", "year", "genres", "note", "tags", "rating", "status", "position",
-                      "opened", "assessment", "highlights", "publisher", "lang"]
+                      "opened", "assessment", "highlights", "bookmarks", "publisher", "lang"]
             new = {f: self.value(f) for f in self.r.sample(fields, self.r.randint(1, 4))}
             self.log.append("card %s %s" % (book, new))
 
@@ -346,6 +410,95 @@ class Test:
             a, b = (without_places(self.cards(d, folder)) for d in (self.data[1], os.path.join(self.root, "restored")))
             self.same("Dornix Library restores " + folder, b, a)
 
+    def sha(self, place):
+        from dorlib import scan
+        try:
+            return self.theirs.library.sha256(scan.read_member(place["path"], place["member"])[1])
+        except (OSError, KeyError, zipfile.BadZipFile):
+            return None
+
+    def copy(self):
+        """Both programs copy the books into folders of their own; then this one deletes the originals."""
+        from dorlib import bookfolder
+        own = [os.path.join(self.root, n) for n in ("their copies", "our copies")]
+        self.theirs.lib.set_option(book_folder=own[0])
+        copier = bookfolder.Copier(self.theirs.lib, sorted(bookfolder.without_copy(self.theirs.lib)))
+        for _step in copier.run():
+            pass
+        found = bookfolder.Originals(self.theirs.lib, copier.copied)
+        ours = self.ours("copy", path=own[1])
+        self.same("copied", sorted(copier.copied), sorted(ours["copied"]))
+        self.same("not copied", len(copier.failed), ours["failed"])
+        self.same("originals", sorted(found.paths), sorted(ours["paths"]))
+        self.same("kept", {k: sorted(v) for k, v in found.kept.items()}, {k: sorted(v) for k, v in ours["kept"].items()})
+        self.same("size", found.size, ours["size"])
+
+        def tree(folder):
+            return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(pathlib.Path(folder).rglob("*")) if p.is_file()}
+        self.same("the book folder", tree(own[0]), tree(own[1]))
+
+        def cards(n):
+            out = self.cards(self.data[n], "books")
+            for card in out.values():
+                for f in card["files"]:
+                    for x in f["locations"]:
+                        if x["path"].startswith(own[n]):
+                            x["path"], x["mtime"] = x["path"][len(own[n]):], 0
+            return out
+        self.same("cards of the copies", cards(0), cards(1))
+        # A file that has changed since the last scan may hold another book now: it stays.
+        changed = {x["path"] for card in self.cards(self.data[0], "books").values() for f in card["files"] for x in f["locations"]
+                   if x["path"] in found.paths and self.sha(x) != f["sha256"]}
+        deleted, failed = self.ours("delete", ids=copier.copied)
+        self.same("not deleted", sorted(changed), sorted(path for path, _why in failed))
+        self.same("deleted", len(found.paths) - len(changed), deleted)
+        for path in found.paths:
+            self.same("is there " + path, path in changed, os.path.exists(path))
+        for paths in found.kept.values():
+            for path in paths:
+                self.same("is there " + path, True, os.path.exists(path))
+        readable = 0
+        for card in self.cards(self.data[1], "books").values():
+            for f in card["files"]:
+                for x in f["locations"]:
+                    if os.path.exists(x["path"]) and x["path"].startswith(own[1]):
+                        self.same("the copy", f["sha256"], self.sha(x))
+                        readable += 1
+        self.same("books with a copy", len(copier.copied), readable)
+
+    def back_up_books(self):
+        """Each program takes the books out of the backup of the other one."""
+        from dorlib import backup, config
+        files = [os.path.join(self.root, n) for n in ("their books.zip", "our books.zip")]
+
+        def there(data):
+            return sorted(f["sha256"] for card in self.cards(data, "books").values() for f in card["files"]
+                          if any(self.sha(x) == f["sha256"] for x in f["locations"]))
+        for _step in backup.Backup(self.theirs.lib, dict(config.DEFAULTS), files[0]).run():
+            pass
+        self.ours("backup", path=files[1], files=True)
+        expected = [there(d) for d in self.data]
+        with zipfile.ZipFile(files[1]) as z:
+            self.same("a bad member", None, z.testzip())
+        for name in ("books", "their copies", "our copies"):
+            os.rename(os.path.join(self.root, name), os.path.join(self.root, "gone " + name))
+        for how in ("import", "replace"):
+            data = os.path.join(self.root, "books by " + how)
+            ours = Program(self.dump, data)
+            ours(how, path=files[0], books=os.path.join(self.root, "folder by " + how))
+            ours.close()
+            self.same("books by " + how, expected[0], there(data))
+        lib = self.theirs.library.Library(os.path.join(self.root, "restored books"))
+        lib.set_option(book_folder=os.path.join(self.root, "their folder"))
+        archive = backup.Archive(files[1])
+        restore = backup.Restore(lib, archive, dict(config.DEFAULTS))
+        for _step in restore.run():
+            pass
+        restore.finish()
+        archive.close()
+        lib.close()
+        self.same("Dornix Library restores the books", expected[1], there(os.path.join(self.root, "restored books")))
+
     def run(self, steps):
         for _i in range(steps):
             self.change_files()
@@ -354,7 +507,7 @@ class Test:
             self.change_cards()
             self.remove_and_restore()
             if self.files() and self.r.random() < 0.3:
-                files = [f for f in self.files() if f.lower().endswith((".fb2", ".zip", ".txt", ".html", ".epub"))]
+                files = [f for f in self.files() if f.lower().endswith((".fb2", ".zip", ".txt", ".html", ".epub", ".dlbook"))]
                 if files:
                     self.scan(file=self.r.choice(files))
             self.check()
@@ -367,8 +520,11 @@ class Test:
                 self.open()
                 self.check()
         self.back_up()
+        books = len(self.cards(self.data[1], "books"))
+        self.copy()
+        self.back_up_books()
         self.close()
-        return len(self.cards(self.data[1], "books"))
+        return books
 
 
 OPF = """<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Из OPF</dc:title>

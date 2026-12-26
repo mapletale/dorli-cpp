@@ -1,6 +1,8 @@
 #include "backup.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <set>
 
 #include "faulty_disk.h"
 #include "json.h"
@@ -29,7 +31,9 @@ std::map<std::string, std::string> tree(const Path& folder) {
 std::map<std::string, std::string> cards_in(const Path& data) {
     auto out = tree(data / "books");
     for (const auto& [name, text] : tree(data / "removed")) out["removed/" + name] = text;
-    out["library.json"] = read_file(data / "library.json");
+    Json library = *parse_json(read_file(data / "library.json"));
+    library.erase("copy_books");            // the choice of this computer is not brought to another library
+    out["library.json"] = dump_json(library);
     return out;
 }
 
@@ -358,12 +362,12 @@ TEST_CASE("the windows of the backup") {
     CHECK(p.shows("The library is empty."));
     write_library(p);
     const Path file = p.t.path / path_of("моя копия.zip");
-    p.run("M-l 'b' '" + utf8_of(file) + "' Enter");
+    p.run("M-l 'b' 'b' '" + utf8_of(file) + "' Enter");
     CHECK(p.shows("The backup is ready and checked."));
     CHECK(p.shows("Books: 2"));
     // The book itself is not written over.
     const std::string book = read_file(p.books / "b.fb2");
-    p.run("M-l 'b' '" + utf8_of(p.books / "b.fb2") + "' Enter 'y'");
+    p.run("M-l 'b' 'b' '" + utf8_of(p.books / "b.fb2") + "' Enter 'y'");
     CHECK(p.shows("file of the book itself"));
     CHECK(read_file(p.books / "b.fb2") == book);
 
@@ -392,4 +396,252 @@ TEST_CASE("the windows of the backup") {
     put(file, "PK");
     p.run(choose);
     CHECK(p.shows("damaged file"));
+}
+
+namespace {
+
+// Every book of the library that lies in a file with the right contents.
+std::set<std::string> whole_books(const Path& data) {
+    Disk disk;
+    const Library library(disk, data);
+    CHECK(library.broken().empty());
+    std::set<std::string> out;
+    BookSource source;
+    for (const auto& row : library.rows()) {
+        const Json card = *library.get(row.first);
+        for (const Json& f : card["files"]) {
+            if (source.find(f)) out.insert(row.second.title);
+        }
+    }
+    return out;
+}
+
+using Titles = std::set<std::string>;
+
+// A library with a book in an archive, one with facts beside it and one that is gone; and its backup with the books.
+struct FullBackup {
+    Program p;
+    Path file = p.t.path / "full.zip", data = p.t.path / "other", own = p.t.path / path_of("Мои книги");
+    FullBackup() {
+        put(p.books / "a.opf", "<package/>");
+        put(p.books / "z.zip", zipped({{"in/zima.fb2", fb2("Зима")}}));
+        write_library(p);
+        std::filesystem::remove(p.books / "b.fb2");
+        Library library(p.disk, p.data);
+        const auto result = back_up(library, file, {}, true);
+        REQUIRE(result);
+        CHECK(result->books == 3);
+        CHECK(result->files == 2);          // the removed book is not the library's own file
+        CHECK(result->missing == std::vector<std::string>{"Бета"});
+    }
+    void other_computer() const { std::filesystem::rename(p.books, p.t.path / "away"); }
+};
+
+}  // namespace
+
+TEST_CASE("a backup with the books brings them to another computer") {
+    FullBackup b;
+    b.other_computer();
+    const bool replace = GENERATE(true, false);
+    {
+        Library library(b.p.disk, b.data);
+        OtherLibrary other(b.file, library);
+        CHECK(other.with_files());
+        CHECK(other.files_size() > 0);
+        if (replace) {
+            const auto r = restore_cards(library, other, {}, b.own);
+            REQUIRE(r);
+            CHECK(r->files == 2);
+            CHECK(r->missing == std::vector<std::string>{"Бета"});
+        } else {
+            const ImportResult r = import_cards(library, other, {}, b.own);
+            CHECK(r.files == 2);
+            CHECK(r.missing == std::vector<std::string>{"Бета"});
+            CHECK(import_cards(library, other, {}, b.own).files == 0);
+        }
+        CHECK(library.book_folder() == utf8_of(b.own));
+        CHECK(library.rows().size() == 3);
+        CHECK(library.find("missing:yes").size() == 1);
+        CHECK(library.find("tag:ёж title:\"Своё имя\" rating:4").size() == 1);
+    }
+    CHECK(whole_books(b.data) == Titles{"Зима", "Своё имя"});
+    CHECK(tree(b.own).size() == 3);         // with the facts of one
+}
+
+TEST_CASE("books that are in place are not taken out of the backup") {
+    FullBackup b;
+    const auto books = tree(b.p.books);
+    Library library(b.p.disk, b.p.data);
+    OtherLibrary other(b.file, library);
+    const auto r = restore_cards(library, other, {}, b.own);
+    REQUIRE(r);
+    CHECK(r->files == 0);
+    CHECK_FALSE(file_exists(b.own));
+    CHECK(library.book_folder().empty());
+    CHECK(tree(b.p.books) == books);
+}
+
+TEST_CASE("the books of a removed card are saved if only the library has them") {
+    Program p;
+    p.scan();
+    Library library(p.disk, p.data);
+    library.set_book_folder(utf8_of(p.t.path / "own"));
+    copy_books(library, without_copy(library));
+    library.remove(id_of(library, "Вега"));
+    std::filesystem::remove_all(p.books);
+    const Path file = p.t.path / "b.zip", data = p.t.path / "other", own = p.t.path / "new own";
+    CHECK(back_up(library, file, {}, true)->files == 3);
+    std::filesystem::remove_all(p.t.path / "own");
+    Library there(p.disk, data);
+    OtherLibrary other(file, there);
+    CHECK(restore_cards(there, other, {}, own)->files == 3);
+    const auto removed = there.cards().removed_ids();
+    REQUIRE(removed.size() == 1);
+    CHECK(there.restore(removed[0]));
+    CHECK(there.find("missing:yes").empty());
+}
+
+TEST_CASE("a damaged or evil book in a backup") {
+    FullBackup b;
+    b.other_computer();
+    std::vector<std::pair<std::string, std::string>> files;
+    {
+        Zip zip(Zip::OnDisk{b.file});
+        for (const auto& item : zip.items()) {
+            std::string name = item.member, data = zip.read_item(item);
+            if (name.ends_with("zima.fb2")) data += "x";                        // other contents than the backup says
+            if (name.ends_with("/a.fb2")) name = "files/../../../evil.fb2";
+            if (name == "dorlib-backup.json") {
+                const std::string old = "files/Ким Анна/a.fb2";
+                const std::size_t at = data.find(old);
+                REQUIRE(at != data.npos);
+                data.replace(at, old.size(), "files/../../../evil.fb2");
+            }
+            files.emplace_back(name, data);
+        }
+    }
+    put(b.file, zipped(files));
+    {
+        Library library(b.p.disk, b.data);
+        OtherLibrary other(b.file, library);
+        const auto r = restore_cards(library, other, {}, b.own);
+        CHECK(r->files == 1);
+        CHECK(r->missing.size() == 2);          // told about, and all the cards are here
+        CHECK(library.rows().size() == 3);
+    }
+    CHECK(whole_books(b.data) == Titles{"Своё имя"});
+    CHECK(tree(b.own).contains(utf8_of(path_of("Ким Анна") / "evil.fb2")));
+}
+
+TEST_CASE("the disk fails or the program is stopped at every step with the books") {
+    using Fault = FaultyDisk::Fault;
+    FullBackup b;
+    b.other_computer();
+    const Fault fault = GENERATE(Fault::killed, Fault::error_once, Fault::full);
+    const bool replace = GENERATE(true, false);
+    for (int stop = 1;; ++stop) {
+        REQUIRE(stop < 500);
+        CAPTURE(static_cast<int>(fault), replace, stop);
+        std::filesystem::remove_all(b.data);
+        std::filesystem::remove_all(b.own);
+        bool finished = false;
+        {
+            FaultyDisk disk;
+            Library library(disk, b.data);
+            disk.steps = 0;
+            disk.stop = stop;
+            disk.fault = fault;
+            try {
+                OtherLibrary other(b.file, library);
+                if (replace) {
+                    restore_cards(library, other, {}, b.own);
+                } else {
+                    import_cards(library, other, {}, b.own);
+                }
+                finished = true;
+            } catch (const Killed&) {
+            } catch (const DiskError&) {
+            }
+            disk.fault = Fault::none;
+        }
+        // Once more, and all is there.
+        {
+            Library library(b.p.disk, b.data);
+            CHECK(library.broken().empty());
+            OtherLibrary other(b.file, library);
+            import_cards(library, other, {}, b.own);
+            CHECK(library.rows().size() == 3);
+        }
+        CHECK(whole_books(b.data) == Titles{"Зима", "Своё имя"});
+        CHECK(tree(b.own).size() <= 4);         // no second copies
+        if (finished) break;
+    }
+}
+
+TEST_CASE("the disk fails at every step of a backup with the books") {
+    FullBackup b;
+    const std::string good = read_file(b.file);
+    for (int stop = 1;; ++stop) {
+        CAPTURE(stop);
+        put(b.file, "old");
+        FaultyDisk disk;
+        Library library(disk, b.p.data);
+        disk.steps = 0;
+        disk.stop = stop;
+        disk.fault = FaultyDisk::Fault::error_once;
+        try {
+            back_up(library, b.file, {}, true);
+            break;
+        } catch (const DiskError&) {
+        }
+        CHECK(read_file(b.file) == "old");
+        CHECK_FALSE(file_exists(b.p.t.path / "full.zip.part"));
+    }
+    CHECK(read_file(b.file).size() == good.size());
+}
+
+TEST_CASE("the windows of a backup with the books") {
+    FullBackup b;
+    std::filesystem::remove(b.file);
+    b.p.run("M-l 'b' Enter '" + utf8_of(b.file) + "' Enter Enter");
+    CHECK(b.p.showed("The backup is ready and checked."));
+    CHECK(b.p.shows("Books without a file: 1"));
+    b.other_computer();
+    std::filesystem::remove_all(b.p.data);
+    b.p.run("M-l 'c' End Up Enter '" + utf8_of(b.file) + "' Enter Enter");
+    CHECK(b.p.showed("The archive has the books too"));
+    CHECK(b.p.showed("Taken out of the archive: 2"));
+    CHECK(whole_books(b.p.data) == Titles{"Зима", "Своё имя"});
+    CHECK(tree(b.p.t.path / "Dorli Library").size() == 3);
+}
+
+TEST_CASE("an archive with more files than the old form of ZIP can count") {
+    std::string whole;
+    ZipWriter writer([&](std::string_view bytes) { whole += bytes; });
+    constexpr std::size_t count = 70000;
+    for (std::size_t n = 0; n < count; ++n) writer.add("файл " + std::to_string(n), n % 1000 ? "" : std::string(5000, 'x'), n % 2000 == 0);
+    writer.finish();
+    Zip zip(whole);
+    const auto items = zip.items();
+    REQUIRE(items.size() == count);
+    CHECK(items.back().member == "файл 69999");
+    CHECK(zip.read(U"файл 69000") == std::string(5000, 'x'));
+    CHECK(zip.read(U"файл 68000") == std::string(5000, 'x'));
+}
+
+TEST_CASE("large files are packed when it helps") {
+    std::string noise(3 << 20, ' ');
+    std::uint32_t state = 1;
+    for (char& c : noise) c = static_cast<char>((state = state * 1664525 + 1013904223) >> 24);
+    const std::string text(3 << 20, 'x');
+    std::string whole;
+    ZipWriter writer([&](std::string_view bytes) { whole += bytes; });
+    writer.add("noise", noise);
+    CHECK(whole.size() > noise.size());
+    writer.add("text", text);
+    writer.finish();
+    CHECK(whole.size() < noise.size() + 100000);
+    Zip zip(whole);
+    CHECK(zip.read(U"noise") == noise);
+    CHECK(zip.read(U"text") == text);
 }

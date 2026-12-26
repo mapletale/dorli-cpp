@@ -4,7 +4,7 @@
 #include <array>
 #include <cmath>
 
-#include "regex.h"
+#include "assessment.h"
 #include "text.h"
 #include "times.h"
 
@@ -58,28 +58,6 @@ std::string file_name(const std::string& path) {
 std::string text_of(const Json& data, const char* key) {
     const auto i = data.find(key);
     return i != data.end() && i->is_string() ? i->get<std::string>() : std::string();
-}
-
-// 8, 8.0, "8/10", "12+" and "12-15 years" -> the first number, or nothing if it is out of the range.
-std::optional<int> opinion(const Json& data, const char* key, int low, int high) {
-    static const Regex number("(?<![" DORLI_RE_D ".])-?[" DORLI_RE_D "]+(?:[.,][" DORLI_RE_D "]+)?");
-    const auto i = data.find(key);
-    if (i == data.end() || !(i->is_string() || i->is_number())) return std::nullopt;
-    const Text text = from_utf8(i->is_string() ? i->get<std::string>() : i->dump());
-    const auto m = number.search(text);
-    if (!m || (*m)[0].size() > 8 || (*m)[0].starts_with(U"-")) return std::nullopt;
-    double n = 0, part = 0;
-    for (const char32_t c : (*m)[0]) {
-        if (!is_digit(c)) {
-            part = 1;
-        } else if (part == 0) {
-            n = n * 10 + digit_value(c);
-        } else {
-            n += digit_value(c) * (part /= 10);
-        }
-    }
-    const int whole = static_cast<int>(n + 0.5);
-    return low <= whole && whole <= high ? std::optional(whole) : std::nullopt;
 }
 
 Row row_of(const Json& card) {
@@ -573,6 +551,71 @@ void Library::drop_folder(const std::string& path) {
     cards_.save_library(library);
 }
 
+// ---------------------------------------------------------------- the book folder
+void Library::set_option(const char* name, Json value) {
+    Json library = cards_.library();
+    library[name] = std::move(value);
+    cards_.save_library(library);
+}
+
+std::string Library::book_folder() const {
+    const auto i = cards_.library().find("book_folder");
+    return i != cards_.library().end() && i->is_string() ? i->get<std::string>() : "";
+}
+
+std::optional<bool> Library::copy_books() const {
+    const auto i = cards_.library().find("copy_books");
+    return i != cards_.library().end() && i->is_boolean() ? std::optional(i->get<bool>()) : std::nullopt;
+}
+
+bool Library::keep_originals() const {
+    const auto i = cards_.library().find("keep_originals");
+    return i != cards_.library().end() && i->is_boolean() && i->get<bool>();
+}
+
+bool Library::is_own(const std::string& path) const {
+    const std::string folder = book_folder();
+    if (folder.empty()) return false;
+    const auto inside = [](const Path& file, const Path& root) {
+#ifdef _WIN32
+        const std::string name = to_utf8(lower(from_utf8(utf8_of(file)))), begin = to_utf8(lower(from_utf8(utf8_of(root))));
+        const char separator = '\\';
+#else
+        const std::string& name = file.native();
+        const std::string& begin = root.native();
+        const char separator = '/';
+#endif
+        return name.starts_with(begin) && name.size() > begin.size() && (begin.ends_with(separator) || name[begin.size()] == separator);
+    };
+    const Path file = full_path(path_of(path)), root = full_path(path_of(folder));
+    if (inside(file, root)) return true;
+    std::error_code e, f;                   // the same folder may be reached by a link
+    const Path real_file = std::filesystem::weakly_canonical(file, e), real_root = std::filesystem::weakly_canonical(root, f);
+    return !e && !f && inside(real_file, real_root);
+}
+
+bool Library::is_disconnected() {
+    const std::string folder = book_folder();
+    std::error_code e;
+    if (folder.empty()) return false;
+    if (!std::filesystem::is_empty(path_of(folder), e) && !e) return false;
+    Query q = index_->query("SELECT DISTINCT path FROM locations");
+    while (q.next()) {
+        if (is_own(q.text(0))) return true;
+    }
+    return false;
+}
+
+std::int64_t Library::total_size(const std::vector<std::string>& ids) {
+    std::int64_t out = 0;
+    for (const std::string& id : ids) {
+        Query q = index_->query("SELECT sum(size) FROM files WHERE book = ?");
+        q << id;
+        if (q.next()) out += q.number(0);
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------- books
 std::optional<Json> Library::get(const std::string& id) const {
     auto card = cards_.get(id);
@@ -600,10 +643,11 @@ std::string Library::free_id(const std::string& base) const {
 }
 
 Library::AddResult Library::add(const BookInfo& info, const std::string& sha, std::int64_t size, const Location& location,
-                                bool hurry) {
+                                bool hurry, const std::function<void(Json&, bool)>& change) {
     if (const std::string id = find_sha(sha); !id.empty()) {
         if (auto card = cards_.get(id)) {
             add_location(card->data, sha, location);
+            if (change) change(card->data, false);
             save(*card, hurry);
             if (!hurry) commit();
             return {id, Added::known};
@@ -620,6 +664,7 @@ Library::AddResult Library::add(const BookInfo& info, const std::string& sha, st
     }
     const std::string id = free_id(card->data["id"]);
     card->data["id"] = id;
+    if (change) change(card->data, how == Added::fresh);
     save(*card, hurry && how == Added::fresh);
     if (how == Added::restored) {                   // not before the card is safe at its new place
         cards_.forget_removed(old_id);
@@ -640,12 +685,18 @@ Json Library::update(const std::string& id, const std::function<bool(Json&)>& ch
 }
 
 void Library::replace_contents(const std::string& id, const std::string& old_sha, const BookInfo& info, const std::string& sha,
-                               std::int64_t size, const Location& location) {
+                               std::int64_t size, const Location& location, const std::function<void(Json&, bool)>& change) {
     update(id, [&](Json& card) {
         for (Json& f : card["files"]) {
             if (f["sha256"] != old_sha) continue;
             if (!f.contains("previous") || !f["previous"].is_array()) f["previous"] = Json::array();
             f["previous"].push_back(old_sha);
+            for (const Json& x : f["locations"]) {      // copy_books() deletes them when the new version is copied
+                const std::string path = x["path"];
+                if (path == location.path || !is_own(path)) continue;
+                if (!f.contains("old_copies") || !f["old_copies"].is_array()) f["old_copies"] = Json::array();
+                f["old_copies"].push_back(path);
+            }
             f["sha256"] = sha;
             f["size"] = size;
             f["type"] = info.format;
@@ -653,6 +704,7 @@ void Library::replace_contents(const std::string& id, const std::string& old_sha
             f["locations"] = Json::array({to_json(location)});
         }
         card["meta"] = meta_of(info);
+        if (change) change(card, false);
         return true;
     });
 }
@@ -692,9 +744,6 @@ bool Library::restore(const std::string& id) {
 }
 
 // ---------------------------------------------------------------- cards from another library
-namespace {
-
-// Two lists of notes; of two versions of one note the later one stays.
 void join_notes(Json& mine, const Json& theirs) {
     for (const Json& note : theirs) {
         const auto same = std::find_if(mine.begin(), mine.end(), [&](const Json& n) { return n.value("id", Json()) == note.value("id", Json()); });
@@ -705,6 +754,8 @@ void join_notes(Json& mine, const Json& theirs) {
         }
     }
 }
+
+namespace {
 
 std::string join_texts(const std::string& mine, const std::string& theirs) {
     const std::string a = to_utf8(strip(from_utf8(mine))), b = to_utf8(strip(from_utf8(theirs)));

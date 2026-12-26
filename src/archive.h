@@ -68,10 +68,29 @@ private:
     std::size_t left_;
 };
 
+// Writes a new archive piece by piece, so it can be larger than the memory.
+class ZipWriter {
+public:
+    // out: takes the bytes of the archive in their order.
+    explicit ZipWriter(std::function<void(std::string_view)> out);
+    // name: UTF-8. pack: false for contents that are compressed already. Throws ZipError.
+    void add(std::string_view name, std::string_view data, bool pack = true);
+    // The table of the files. The archive is not one until this is written.
+    void finish();
+
+private:
+    void put(std::string_view bytes);
+
+    std::function<void(std::string_view)> out_;
+    std::string table_;
+    std::uint64_t at_ = 0, count_ = 0;
+    std::uint32_t time_;
+};
+
 struct ZipFile {
     std::string name, data;
 };
-// A new archive with these files, in memory. progress: the part that is done, from 0 to 1. Throws ZipError.
-std::string make_zip(const std::vector<ZipFile>& files, const std::function<void(double)>& progress = {});
+// A new archive with these files, in memory. Throws ZipError.
+std::string make_zip(const std::vector<ZipFile>& files);
 
 }  // namespace dorli

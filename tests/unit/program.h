@@ -35,6 +35,7 @@ struct Program {
     std::vector<std::string> pictures;
 
     Program() {
+        put(data / "library.json", R"({"format": 1, "folders": [], "copy_books": false})");      // no question about it
         put(books / "a.fb2", fb2("Альфа"));
         put(books / "b.fb2", fb2("Бета", "Лем"));
         put(books / "v.fb2", fb2("Вега", "Лем"));

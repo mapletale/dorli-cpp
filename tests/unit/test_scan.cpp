@@ -252,3 +252,20 @@ TEST_CASE("a file name that is no text") {
     CHECK(shelf.library.find("missing:yes").empty());
 }
 #endif
+
+TEST_CASE("books that other programs open get a card") {
+    Shelf shelf;
+    shelf.put("Лем - Солярис.pdf", "%PDF-1.4");
+    shelf.put("b.DJVU", "AT&TFORM....");
+    shelf.put("c.rtf", "{\\rtf1{\\info{\\title Rich}}}");
+    shelf.put("d.pdf", "not a PDF");
+    shelf.put("e.zip", zipped({{"inside.pdf", "%PDF-1.4"}}));
+    const Scanner s = shelf.scan();
+    CHECK(s.added == 3);
+    CHECK(shelf.titles() == "b;Rich;Солярис;");
+    REQUIRE(s.problems.size() == 1);
+    CHECK(s.problems[0].reason == "the contents do not match the file type");
+    // Without text files RTF and DOC are left out too.
+    CHECK(is_wanted("a.pdf", false));
+    CHECK_FALSE(is_wanted("a.rtf", false));
+}

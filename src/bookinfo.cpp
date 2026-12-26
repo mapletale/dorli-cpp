@@ -6,6 +6,7 @@
 
 #include "books.h"
 #include "encodings.h"
+#include "info.h"
 #include "parsing.h"
 #include "regex.h"
 
@@ -13,18 +14,20 @@ namespace dorli {
 
 using namespace parsing;
 
+Text year_of(TextView text) {
+    static const Regex year("(?<!" DORLI_RE_D ")" DORLI_RE_D "{4}(?!" DORLI_RE_D ")");
+    const auto m = year.search(text);
+    return m ? Text((*m)[0]) : Text();
+}
+
+Text whole(TextView number) {
+    static const Regex zeros("\\.0+$");
+    return zeros.replace(number, U"");
+}
+
 namespace {
 
 // ---------------------------------------------------------------- common
-struct Info {
-    Text title, series, number, year, lang, publisher, isbn, annotation;
-    std::vector<Text> authors, sort, genres;
-    int rating = 0;
-    bool drm = false;
-
-    std::vector<Text*> fields() { return {&title, &series, &number, &year, &lang, &publisher, &isbn, &annotation}; }
-};
-
 struct Genre {
     std::string_view code, name;
 };
@@ -40,6 +43,10 @@ constexpr std::pair<std::string_view, std::string_view> languages[] = {
     {"fin", "fi"}, {"hun", "hu"}, {"tur", "tr"}, {"kor", "ko"}, {"heb", "he"}, {"ara", "ar"}, {"srp", "sr"}, {"hrv", "hr"},
     {"rum", "ro"}, {"ron", "ro"}, {"nor", "no"}, {"dan", "da"}, {"est", "et"}, {"lav", "lv"}, {"lit", "lt"}, {"geo", "ka"},
     {"kat", "ka"}};
+
+// How the files of a format start.
+constexpr std::pair<std::string_view, std::string_view> magics[] = {
+    {"djvu", "AT&TFORM"}, {"doc", "\xD0\xCF\x11\xE0"}, {"rtf", "{\\rtf"}, {"chm", "ITSF"}};
 
 bool is_junk(TextView text) {
     const Text low = lower(text);
@@ -70,25 +77,12 @@ Text genre_name(TextView code) {
     return it != std::end(genres) && it->code == low ? ascii(it->name) : bare;
 }
 
-// The first four digits that stand alone.
-Text year_of(TextView text) {
-    static const Regex year("(?<!" DORLI_RE_D ")" DORLI_RE_D "{4}(?!" DORLI_RE_D ")");
-    const auto m = year.search(text);
-    return m ? Text((*m)[0]) : Text();
-}
-
 Text without_html(TextView text) {
     static const Regex line_end("<(?:br|/p|/div|/li)(?![" DORLI_RE_W "])[^>]*>", "i");
     std::vector<Text> lines = split_lines(unescape_html(replace_tags(line_end.replace(text, U"\n"), U"")));
     for (Text& l : lines) l = clean(l);
     std::erase_if(lines, [](const Text& l) { return l.empty(); });
     return join(lines, U"\n");
-}
-
-// "3.0" -> "3"
-Text whole(TextView number) {
-    static const Regex zeros("\\.0+$");
-    return zeros.replace(number, U"");
 }
 
 Text without_control(TextView text) {
@@ -596,11 +590,17 @@ std::string format_of(std::string_view name) {
     const std::size_t dot = low.rfind(U'.');
     const std::string ext = dot == low.npos ? "" : to_utf8(TextView(low).substr(dot + 1));
     static constexpr std::pair<std::string_view, std::string_view> same[] = {
-        {"text", "txt"}, {"markdown", "md"}, {"htm", "html"}, {"xhtml", "html"}};
+        {"text", "txt"}, {"markdown", "md"}, {"htm", "html"}, {"xhtml", "html"},
+        {"djv", "djvu"},  {"prc", "mobi"},    {"azw", "mobi"}};
     for (const auto& [other, format] : same) {
         if (ext == other) return std::string(format);
     }
     return ext;
+}
+
+bool is_external(std::string_view format) {
+    static constexpr std::string_view formats[] = {"pdf", "mobi", "azw3", "djvu", "cbz", "cbr", "chm", "rtf", "doc"};
+    return std::find(std::begin(formats), std::end(formats), format) != std::end(formats);
 }
 
 BookInfo info_from_name(std::string_view name) { return in_utf8(guess(from_utf8(name))); }
@@ -619,12 +619,22 @@ BookInfo read_info(std::string_view name, std::string_view data) {
             read_office(data, info, U"word/document.xml", U"docProps/core.xml");
         } else if (format == "odt") {
             read_office(data, info, U"content.xml", U"meta.xml");
+        } else if (format == "mobi" || format == "azw3") {
+            read_mobi(data, info);
+        } else if (format == "pdf") {
+            read_pdf(data, info);
+        } else if (is_external(format)) {
+            const auto magic = std::find_if(std::begin(magics), std::end(magics), [&](const auto& m) { return m.first == format; });
+            if (magic != std::end(magics) && !data.starts_with(magic->second)) throw BookError("the contents do not match the file type");
+            if (format == "rtf") read_rtf(data, info);
         } else {
             read_text(data, format, info);
         }
     } catch (const BookError&) {
         throw;
     } catch (const std::runtime_error& e) {         // ZipError, XmlError
+        throw BookError(std::string("damaged file: ") + e.what());
+    } catch (const std::out_of_range& e) {
         throw BookError(std::string("damaged file: ") + e.what());
     }
     tidy(info);
@@ -686,6 +696,7 @@ std::optional<Picture> read_cover(std::string_view name, std::string_view data) 
     const std::string format = format_of(name);
     try {
         if (format == "fb2") return picture(fb2_cover(data));
+        if (format == "mobi" || format == "azw3") return picture(mobi_cover(data));
         if (format != "epub" && format != "docx" && format != "odt") return std::nullopt;
         Zip zip(data);
         if (format == "epub") return picture(epub_cover(zip));
@@ -693,7 +704,7 @@ std::optional<Picture> read_cover(std::string_view name, std::string_view data) 
             const Text low = lower(n);
             if (low.starts_with(U"docprops/thumbnail.") || low.starts_with(U"thumbnails/thumbnail.")) return picture(zip.read(n));
         }
-    } catch (const std::runtime_error&) {       // a book without a cover is a book too
+    } catch (const std::exception&) {           // a book without a cover is a book too
     }
     return std::nullopt;
 }

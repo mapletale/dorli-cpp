@@ -25,6 +25,8 @@ public:
 
     // A new file with these contents. durable: they are on the medium when the call returns.
     virtual void write(const Path& path, std::string_view data, bool durable);
+    // More of a file that is written in parts. durable: all of it is on the medium when the call returns.
+    virtual void append(const Path& path, std::string_view data, bool durable);
     virtual void replace(const Path& from, const Path& to);
     virtual void remove(const Path& path);      // no error if there is no such file
     virtual void make_dirs(const Path& path);

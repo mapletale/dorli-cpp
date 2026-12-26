@@ -5,6 +5,7 @@
 #include "app.h"
 #include "books.h"
 #include "card_window.h"
+#include "dlbook.h"
 #include "notes_list.h"
 #include "reader.h"
 #include "sha256.h"
@@ -47,6 +48,7 @@ void App::read(const std::string& id, const std::optional<Json>& note) {
             const Path path = path_of(place.path);
             if (book || !file_exists(path)) continue;
             here = true;
+            if (is_external(f.value("type", ""))) return read_outside(id, f, place);
             draw();
             ui.put(0, status_y_, " " + tr("Opening the book...") + " ", Role::status_filter, ui.width());
             ui.show();
@@ -71,11 +73,7 @@ void App::read(const std::string& id, const std::optional<Json>& note) {
     }
     book->title = card_text(*card, "title");
     book->author = authors_of(*card);
-    library.update(id, [](Json& c) {
-        c["opened"] = utc_now();
-        if (c["status"] == "new" || c["status"] == "paused") c["status"] = "reading";
-        return true;
-    });
+    mark_opened(id);
     forget_said();
     Reader reader(*this, id, *book, card->contains("position") ? (*card)["position"] : Json(), note);
     if (reader.lost()) say(tr("The old place was not found in the text; starting from the beginning"));
@@ -91,6 +89,35 @@ void App::read(const std::string& id, const std::optional<Json>& note) {
             return true;
         });
     }
+}
+
+// PDF and other books that only another program can show.
+void App::read_outside(const std::string& id, const Json& file, const Location& place) {
+    const std::string type = file["type"], name = to_utf8(upper(from_utf8(type)));
+    Path path = path_of(place.path);
+    try {
+        if (!place.member.empty()) {        // a copy of the book out of the archive
+            path = library.cards().root() / "opened" / path_of(file.value("sha256", "") + "." + type);
+            if (!file_exists(path)) write_atomic(disk_, path, read_book(path_of(place.path), place.member).data, false);
+        }
+    } catch (const std::exception& e) {
+        return ui.message(name, tr("Cannot open the book:") + "\n" + printable(place.path) + "\n" + reason_text(e.what()), true);
+    }
+    if (!ui.desktop.open(path)) {
+        return ui.message(name, filled(tr("Books of this type cannot be read here yet, and no other program was found to open them. The file:\n%s"),
+                                       {printable(place.path)}));
+    }
+    mark_opened(id);
+    reload(id);
+    say(filled(tr("%s is opened in another program"), {name}));
+}
+
+void App::mark_opened(const std::string& id) {
+    library.update(id, [](Json& c) {
+        c["opened"] = utc_now();
+        if (c["status"] == "new" || c["status"] == "paused") c["status"] = "reading";
+        return true;
+    });
 }
 
 void App::cmd_read() {
@@ -208,13 +235,58 @@ void App::export_notes(const std::vector<std::string>& ids, const std::vector<Bo
     say(filled(tr("Saved: %s"), {printable(utf8_of(*path))}));
 }
 
+// One file with the book, its card and notes, for another computer or another person.
+void App::cmd_pack() {
+    if (!selected()) return;
+    const std::string title = tr("Pack with the notes");
+    const auto card = library.get(selected()->id);
+    if (!card) throw LibraryError("the card cannot be read");
+    std::optional<BookFile> book;
+    for (const Json& f : (*card)["files"]) {
+        for (const Json& place : f["locations"]) {
+            const Location l = location_of(place);
+            try {
+                book = read_book(path_of(l.path), l.member);
+            } catch (const std::exception&) {       // the next copy
+                continue;
+            }
+            if (f["sha256"] == sha256(book->data)) break;
+            book.reset();
+        }
+        if (book) break;
+    }
+    if (!book) return ui.message(title, tr("The file of this book is missing or has changed."), true);
+    const int personal = ui.ask(title,
+                                tr("The file will hold the book, the card, the tags and all your notes and comments. Add your place in the "
+                                   "book, the status and the rating too?"),
+                                {to_translate("&Yes"), to_translate("&No")});
+    if (personal < 0) return;
+    const std::string author = sort_name(*card);
+    const auto path = ask_path(title, (author.empty() ? "" : author + " - ") + card_text(*card, "title") + ".dlbook");
+    if (!path) return;
+    const auto places = locations_of(*card);
+    if (std::any_of(places.begin(), places.end(), [&](const Location& l) { return l.path == utf8_of(*path); })) {
+        return ui.message(title, tr("This is the file of the book itself."), true);
+    }
+    std::optional<Picture> cover;
+    try {
+        cover = read_cover(book->name, book->data);
+    } catch (const std::exception&) {       // a damaged picture is not a reason to stop
+    }
+    write_atomic(disk_, *path, make_dlbook(*card, book->name, book->data, cover, personal == 0));
+    say(filled(tr("Saved: %s"), {printable(utf8_of(*path))}));
+}
+
 // Where to save a file. An existing one is replaced only after a question.
 std::optional<Path> App::ask_path(const std::string& title, const std::string& name) {
     Text safe = from_utf8(printable(name));
     for (char32_t& c : safe) {
         if (c < 0x20 || TextView(U"\\/:*?\"<>|").find(c) != TextView::npos) c = U'_';
     }
-    if (safe.size() > 80) safe = safe.substr(0, 70) + safe.substr(safe.size() - 3);        // with ".md"
+    if (safe.size() > 80) {
+        const Text ending = safe.substr(std::min(safe.rfind(U'.'), safe.size()));
+        safe = safe.substr(0, 80 - std::min<std::size_t>(ending.size(), 10)) + ending;
+    }
     const Path file = path_of(to_utf8(strip(safe, U" .")));
     const Path home = ui.top_folder.empty() ? home_dir() : ui.top_folder;
     const Path folder = save_folder_.empty() ? home : save_folder_;         // a name without a folder is a file in this one

@@ -110,6 +110,7 @@ void App::scan() {
     if (!scanner.problems.empty()) text += "\n" + filled(tr("Could not be read: %d (the list is next)"), {scanner.problems.size()});
     ui.message(title, text);
     show_problems(scanner.problems);
+    keep_books(scanner.books);
 }
 
 // Files with new contents: does the card move over, or is it another book?
@@ -145,16 +146,16 @@ void App::cmd_add() {
     const auto path = ui.choose_file(tr("Add a book"), last_folder_, false, [](const std::string& name) { return is_wanted(name); });
     if (!path) return;
     last_folder_ = path->parent_path();
-    add_file(*path);
+    keep_books(add_file(*path));
 }
 
-void App::add_file(const Path& path) {
+std::vector<std::string> App::add_file(const Path& path) {
     Scanner scanner(library);
     try {
         scanner.add_file(path);
     } catch (const BookError& e) {
         ui.message(tr("Add a book"), printable(utf8_of(path)) + "\n" + reason_text(e.what()), true);
-        return;
+        return {};
     }
     ask_changed(scanner);
     if (!scanner.books.empty()) set_query("");
@@ -165,6 +166,7 @@ void App::add_file(const Path& path) {
     } else if (scanner.known > 0) {
         say(tr("This book is already in the library"));
     }
+    return scanner.books;
 }
 
 // Shows where the file of the selected book is now.
@@ -205,6 +207,7 @@ void App::cmd_locate() {
         });
         if (same) {
             say(tr("The file is found"));
+            keep_books({id});
         } else if (others != 1 || !library.find_sha(other->sha).empty()) {
             ui.message(title, tr("This is the file of another book."), true);
         } else {
@@ -213,6 +216,7 @@ void App::cmd_locate() {
                 library.replace_contents(id, (*card)["files"][0]["sha256"], info, other->sha,
                                          static_cast<std::int64_t>(other->book.data.size()),
                                          {name, other->member, stamp.size, stamp.time});
+                keep_books({id});
             }
         }
     } catch (const BookError& e) {
@@ -227,7 +231,10 @@ void App::cmd_reread() {
     for_each_book(tr("Facts from the file again"), ids, [&](const std::string& id) {
         const auto card = library.get(id);
         if (!card) return;
-        for (const Location& l : locations_of(*card)) {
+        // The original first: calibre may have written new facts beside it.
+        auto places = locations_of(*card);
+        std::stable_partition(places.begin(), places.end(), [&](const Location& l) { return !library.is_own(l.path); });
+        for (const Location& l : places) {
             std::optional<BookInfo> info;
             try {
                 const Path path = path_of(l.path);

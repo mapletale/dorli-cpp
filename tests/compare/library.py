@@ -102,11 +102,22 @@ class Test:
         self.ours.close()
 
     # ------------------------------------------------------------ the disk
+    @staticmethod
+    def is_refused(name, data):
+        """A PDF with a damaged table of small objects gets a card only here, see compare.py."""
+        from dorlib import bookinfo, books
+        try:
+            return name.endswith(".pdf") and not bookinfo.read(name, data)
+        except books.BookError:
+            return True
+
     def book(self):
         """(extension, data) of a small readable book."""
         while True:
             self.number += 1
             name, data, bad = samples.make(self.number)
+            if self.is_refused(name, data):
+                continue
             if not name.endswith((".epub", ".docx", ".odt", ".zip")) or not bad:
                 return name.rsplit(".", 1)[-1] if not name.endswith(".fb2.zip") else "fb2.zip", data
 

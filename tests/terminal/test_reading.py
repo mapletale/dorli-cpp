@@ -57,15 +57,11 @@ def test_the_place_is_saved_by_itself(window, books, tmp_path):
     """Neither the end of the terminal nor of the program loses it."""
     t = opened(window, books)
     keys(t, (TAB, "Contents"), ("глава 3", "Глава 3  "), (ENTER, "Абзац 301"))
-    time.sleep(2.5)
-    assert the_card(tmp_path)["position"]["chapter"] == 2
-    if WINDOWS:
-        t.process.terminate(force=True)
-    else:
-        t.signal("SIGKILL")
-    end = time.time() + 5
-    while t.alive() and time.time() < end:
-        time.sleep(0.02)
+    end = time.time() + 15
+    while (the_card(tmp_path)["position"] or {}).get("chapter") != 2:
+        assert time.time() < end, "the place is not saved"
+        time.sleep(0.5)
+    t.kill()
     t = window()
     keys(t, ("", "1 of 1"), (ENTER, "Абзац 301"))
 

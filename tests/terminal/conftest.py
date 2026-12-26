@@ -106,6 +106,13 @@ class Terminal:
             assert time.time() < end, "%r is still on the screen:\n%s" % (needle, self.text())
             time.sleep(0.02)
 
+    def wait_draft(self, data):
+        """Wait until what is typed is on the disk: a second after the change, and what the disk of a busy computer takes."""
+        end = time.time() + 15
+        while not any((data / "drafts").glob("*.json")):
+            assert time.time() < end, "there is no draft:\n" + self.text()
+            time.sleep(0.02)
+
     def key(self, text, name):
         """Send a key and wait until the program says that it has got it."""
         self.send(text)
@@ -131,14 +138,25 @@ class Terminal:
     def signal(self, name):
         os.kill(self.pid, getattr(signal, name))
 
-    def stop(self):
+    def kill(self):
+        """End the program at once, as if the computer stopped."""
         if WINDOWS:
-            if self.process.isalive():
-                self.process.terminate(force=True)
-            return
+            try:
+                os.kill(self.process.pid, signal.SIGTERM)       # TerminateProcess
+            except PermissionError:
+                pass                # it is ending already: Windows first completes what the program does with the disk
+        else:
+            self.signal("SIGKILL")
+        end = time.time() + 20
+        while self.alive():
+            assert time.time() < end, "the program cannot be killed"
+            time.sleep(0.02)
+
+    def stop(self):
         if self.alive():
-            os.kill(self.pid, signal.SIGKILL)
-            os.waitpid(self.pid, 0)
+            self.kill()
+        if WINDOWS:
+            return
         self.reader.join(1)
         os.close(self.fd)
 

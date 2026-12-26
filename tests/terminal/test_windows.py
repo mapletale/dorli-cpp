@@ -223,14 +223,8 @@ def test_a_comment_outlives_the_terminal(window, books, tmp_path, name):
 def test_the_program_is_killed_while_a_comment_is_typed(window, books, tmp_path):
     t = scanned(window, books)
     keys(t, (ALT_B, "Comment"), ("b", "F2"), ("Незаконченная мысль", "мысль"))
-    time.sleep(1.6)
-    if WINDOWS:
-        t.process.terminate(force=True)
-    else:
-        t.signal("SIGKILL")
-    end = time.time() + 5
-    while t.alive() and time.time() < end:
-        time.sleep(0.02)
+    t.wait_draft(tmp_path / "данные")
+    t.kill()
     t = window()
     keys(t, ("", OFFER), ("", "Незаконченная мысль"))
 

@@ -5,6 +5,7 @@
 #include <iostream>
 
 #include "backup.h"
+#include "dlbook.h"
 #include "library.h"
 #include "scan.h"
 
@@ -56,6 +57,13 @@ Json answer(Library& library, const Json& command) {
             for (const auto& [key, value] : command["set"].items()) set_card_value(card, key, value);
             return true;
         });
+    }
+    if (what == "pack") {
+        std::optional<Picture> cover;
+        if (command["cover"].is_string()) cover = {command["cover"], "x"};
+        const std::string book = read_file(path_of(command["source"].get<std::string>()));
+        Disk().write(path_of(command["path"].get<std::string>()),
+                     make_dlbook(command["card"], command["name"].get<std::string>(), book, cover, command["personal"]), false);
     }
     if (what == "backup") return back_up(library, path_of(command["path"].get<std::string>()))->books;
     if (what == "import" || what == "replace") {

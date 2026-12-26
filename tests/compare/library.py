@@ -175,13 +175,15 @@ class Test:
                 if ext != "fb2.zip" and r.random() < 0.15:
                     self.write(os.path.splitext(path)[0] + ".opf", samples.Maker(self.number).opf()
                                if hasattr(samples.Maker, "opf") else OPF.encode())
-            elif n < 0.55:
+            elif n < 0.5:
                 self.write(self.new_name("zip"), self.archive())
+            elif n < 0.6:
+                self.pack(self.new_name("dlbook"))
             else:
                 path = r.choice(files)
                 if not os.path.exists(path):
                     continue
-                if n < 0.65:
+                if n < 0.67:
                     os.remove(path)
                 elif n < 0.75:
                     shutil.copy(path, self.new_name(path.rsplit(".", 1)[-1]))
@@ -193,6 +195,54 @@ class Test:
                     self.write(path, self.archive())
                 else:
                     self.write(path, self.book()[1])
+
+    def pack(self, path):
+        """A book with a card and notes, written by one of the programs."""
+        from dorlib import dlbook, scan
+        r = self.r
+        ext, data = self.book()
+        name, cards = "x." + ext.replace("fb2.zip", "fb2"), [self.theirs.lib.get(row.id) for row in self.theirs.lib.rows()]
+        if ext == "fb2.zip":
+            data = b"<FictionBook><body><section><p>%d</p></section></body></FictionBook>" % self.number
+        card = {"meta": {}, "edits": {}, "id": "x", "format": 1}
+        if cards and r.random() < 0.7:
+            card = r.choice(cards)
+            for _f, place in self.theirs.library.locations(card):
+                if os.path.exists(place["path"]) and r.random() < 0.9:
+                    try:
+                        name, data = scan.read_member(place["path"], place["member"])
+                        break
+                    except (KeyError, OSError, zipfile.BadZipFile):
+                        pass
+        # The reference sorts by the authors of the file then, and this program by those of the card.
+        card["meta"].pop("authors", None)
+        for f in r.sample(["title", "authors", "series", "genres", "note", "tags", "rating", "status", "position", "assessment",
+                           "highlights", "bookmarks"], r.randint(0, 6)):
+            self.theirs.library.set_value(card, f, self.junk() if r.random() < 0.3 else self.value(f))
+        self.log.append("pack %s %s" % (name, card))
+        cover, personal = r.choice([None, ("png", b"x")]), r.random() < 0.5
+        self.log.append("write " + path)
+        if r.random() < 0.5:
+            dlbook.write(path, card, name, data, cover, personal)
+        else:
+            source = os.path.join(self.root, "packed")
+            pathlib.Path(source).write_bytes(data)
+            self.ours("pack", path=path, card=card, name=name, source=source, cover=cover and cover[0], personal=personal)
+        with open(path, "rb") as f:
+            packed = f.read()
+        if r.random() < 0.1:
+            packed = packed.replace(*r.choice([(b"dlbook.json", b"dlbook.jsoN"), (b"card.json", b"cart.json"), (b"book/", b"cook/")]))
+        self.write(path, packed)
+
+    def junk(self, depth=2):
+        r = self.r
+        if depth and r.random() < 0.6:
+            keys = ["id", "place", "parts", "chapter", "block", "start", "exact", "percent", "color", "score", "similar", "title",
+                    "author", "date", "genres", "knowledge", "series", "number", "summary"]
+            return r.choice([[self.junk(depth - 1) for _i in range(r.randint(0, 3))],
+                             {k: self.junk(depth - 1) for k in r.sample(keys, r.randint(0, 6))}])
+        return r.choice([None, True, 0, 1, 7, -3, 2.5, 1e30, "", " ", "x", "good", "5/10", "a; b;a", " **bold**\n", "2025-01-02",
+                         "none", "ЁЖ, ёж ,#x", "y" * 2000])
 
     def write(self, path, data):
         self.log.append("write " + path)
@@ -227,13 +277,16 @@ class Test:
             return [{"id": str(i), "created": "", "changed": "", "color": "blue", "comment": self.words(), "chapter": "",
                      "percent": 1, "parts": [{"chapter": 0, "block": 0, "start": 0, "end": 3, "exact": self.words(2)}]}
                     for i in range(r.randint(0, 2))]
+        if field == "bookmarks":
+            return [{"id": str(i), "created": "", "changed": r.choice(["", "2025-01-01T00:00:00Z"]), "name": self.words(),
+                     "chapter": "", "percent": 2.5, "place": {"chapter": 0, "block": i, "start": 1}} for i in range(r.randint(0, 2))]
         return self.words()
 
     def change_cards(self):
         ids = sorted(r.id for r in self.theirs.lib.rows())
         for book in self.r.sample(ids, min(len(ids), self.r.randint(0, 3))):
             fields = ["title", "authors", "series", "number", "year", "genres", "note", "tags", "rating", "status", "position",
-                      "opened", "assessment", "highlights", "publisher", "lang"]
+                      "opened", "assessment", "highlights", "bookmarks", "publisher", "lang"]
             new = {f: self.value(f) for f in self.r.sample(fields, self.r.randint(1, 4))}
             self.log.append("card %s %s" % (book, new))
 
@@ -365,7 +418,7 @@ class Test:
             self.change_cards()
             self.remove_and_restore()
             if self.files() and self.r.random() < 0.3:
-                files = [f for f in self.files() if f.lower().endswith((".fb2", ".zip", ".txt", ".html", ".epub"))]
+                files = [f for f in self.files() if f.lower().endswith((".fb2", ".zip", ".txt", ".html", ".epub", ".dlbook"))]
                 if files:
                     self.scan(file=self.r.choice(files))
             self.check()

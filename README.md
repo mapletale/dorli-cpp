@@ -74,6 +74,10 @@ present library is saved to `backups` in the folder with the data.
 FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR and CHM
 get a card with the facts from the file, and Enter opens them in another program.
 
+"Pack with the notes" in the menu Book makes one `.dlbook` file with the book, its card, notes and highlights. Another
+computer, with this program or with Dornix Library, takes it like any book, and joins the notes with those it has. It is
+an ordinary ZIP archive.
+
 The files of books are never changed: a card is found by the contents of the file, so files can be moved and renamed.
 The next scan reads only what is new. Facts that calibre has written to `metadata.opf` are used too.
 

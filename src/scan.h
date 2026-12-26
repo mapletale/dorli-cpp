@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -44,6 +45,7 @@ public:
         BookInfo info;
         std::int64_t size;
         Location location;
+        std::optional<Json> card;       // that came with the book in a DLBOOK file
     };
     struct Progress {
         std::string path;           // what is being read
@@ -85,7 +87,7 @@ private:
     void load_known();
     void read_file_of(const std::string& path, bool texts, const std::function<void(const std::string&)>& tell, bool again);
     bool read_one(const std::string& path, const std::string& member, const std::string& name, const std::string& data,
-                  const FileStamp& stamp);
+                  const FileStamp& stamp, const std::optional<Json>& card);
     void forget(const std::string& id, const std::string& sha, const Location& place);
     void check_missing();
     void count(Library::Added how);

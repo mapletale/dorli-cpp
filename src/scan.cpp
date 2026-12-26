@@ -6,6 +6,7 @@
 
 #include "archive.h"
 #include "books.h"
+#include "dlbook.h"
 #include "sha256.h"
 #include "text.h"
 #include "unicode.h"
@@ -32,7 +33,7 @@ bool ends_with(const std::string& name, const std::array<std::string_view, N>& e
 }
 
 std::string lower_name(std::string_view name) { return to_utf8(lower(from_utf8(name))); }
-bool is_archive(std::string_view name) { return lower_name(name).ends_with(".zip"); }
+bool is_archive(std::string_view name) { return lower_name(name).ends_with(".zip") || is_dlbook(name); }
 
 std::string place_key(const std::string& path, const std::string& member) { return path + "\n" + member; }
 
@@ -52,13 +53,25 @@ std::vector<Zip::Item> books_of(const std::vector<Zip::Item>& items, bool texts)
     return books.empty() && texts ? plain : books;
 }
 
+// The books of an archive. Throws BookError if it is a damaged DLBOOK file.
+std::vector<Zip::Item> books_in(const std::string& path, Zip& zip, bool texts) {
+    if (is_dlbook(path)) return {dlbook_book(zip)};
+    return books_of(zip.items(), texts);
+}
+
 std::string reason_of(const DiskError& e) { return e.code().message(); }
+
+std::function<void(Json&, bool)> joining(const std::optional<Json>& card) {
+    if (!card) return {};
+    return [&card](Json& mine, bool fresh) { join_dlbook(mine, *card, fresh); };
+}
 
 }  // namespace
 
 bool is_wanted(std::string_view name, bool texts) {
     const std::string low = lower_name(name);
     return ends_with(low, book_ends) || ends_with(low, external_ends) || low.ends_with(".zip") ||
+           is_dlbook(low) ||
            (texts && (ends_with(low, text_ends) || ends_with(low, external_text_ends)));
 }
 
@@ -99,7 +112,7 @@ void each_book(const Path& path, const std::function<bool(const std::string&, co
     }
     try {
         Zip zip(Zip::OnDisk{path});
-        for (const Zip::Item& item : books_of(zip.items(), true)) {
+        for (const Zip::Item& item : books_in(utf8_of(path), zip, true)) {
             std::optional<std::string> data;
             try {
                 data = zip.read_item(item);
@@ -241,9 +254,10 @@ void Scanner::read_file_of(const std::string& path, bool texts, const std::funct
     std::vector<Problem> bad;
     std::unordered_set<std::string> members;
     bool pending = false;
+    std::optional<Json> card;               // of a DLBOOK file: it comes with the book
     const auto read = [&](const std::string& member, const std::string& name, const std::string& data) {
         try {
-            pending |= read_one(path, member, name, data, stamp);
+            pending |= read_one(path, member, name, data, stamp, card);
         } catch (const BookError& e) {
             bad.push_back({member.empty() ? "" : ": " + name, e.what()});
         }
@@ -267,7 +281,11 @@ void Scanner::read_file_of(const std::string& path, bool texts, const std::funct
         std::vector<Zip::Item> found;
         try {
             zip.emplace(Zip::OnDisk{file});
-            if (const auto items = zip->items(); !is_backup(items)) found = books_of(items, texts);
+            if (!is_backup(zip->items())) found = books_in(path, *zip, texts);
+            if (!found.empty() && is_dlbook(path)) card = dlbook_card(*zip);
+        } catch (const BookError& e) {
+            bad.push_back({found.empty() ? "" : ": " + found[0].name, e.what()});
+            found.clear();
         } catch (const ZipError& e) {
             bad.push_back({"", std::string("damaged file: ") + e.what()});
         } catch (const DiskError& e) {
@@ -314,7 +332,7 @@ void Scanner::read_file_of(const std::string& path, bool texts, const std::funct
 
 // Returns true if the contents have changed and the user has to decide.
 bool Scanner::read_one(const std::string& path, const std::string& member, const std::string& name, const std::string& data,
-                       const FileStamp& stamp) {
+                       const FileStamp& stamp, const std::optional<Json>& card) {
     const std::string sha = sha256(data);
     const Location here{path, member, stamp.size, stamp.time};
     const auto at = where_.find(place_key(path, member));
@@ -328,9 +346,9 @@ bool Scanner::read_one(const std::string& path, const std::string& member, const
         info = read_facts(path_of(path), member, {name, data});
     }
     if (!old.id.empty() && old.sha != sha) {
-        if (const auto card = library_.get(old.id)) {
+        if (const auto before = library_.get(old.id)) {
             bool elsewhere = false;
-            for (const Json& f : (*card)["files"]) {
+            for (const Json& f : (*before)["files"]) {
                 if (f["sha256"] != old.sha) continue;
                 for (const Json& x : f["locations"]) {
                     const Location l = location_of(x);
@@ -338,15 +356,15 @@ bool Scanner::read_one(const std::string& path, const std::string& member, const
                 }
             }
             if (owner.empty() && !elsewhere) {
-                std::string title = card_text(*card, "title");
+                std::string title = card_text(*before, "title");
                 changed.push_back({old.id, title.empty() ? name : title, old.sha, sha, info,
-                                   static_cast<std::int64_t>(data.size()), here});
+                                   static_cast<std::int64_t>(data.size()), here, card});
                 return true;
             }
             forget(old.id, old.sha, here);
         }
     }
-    const auto [id, how] = library_.add(info, sha, static_cast<std::int64_t>(data.size()), here, true);
+    const auto [id, how] = library_.add(info, sha, static_cast<std::int64_t>(data.size()), here, true, joining(card));
     if (how != Library::Added::known) books.push_back(id);
     count(how);
     return false;
@@ -428,12 +446,12 @@ void Scanner::check_missing() {
 
 void Scanner::resolve(const Changed& change, bool keep) {
     if (keep) {
-        library_.replace_contents(change.id, change.old_sha, change.info, change.sha, change.size, change.location);
+        library_.replace_contents(change.id, change.old_sha, change.info, change.sha, change.size, change.location, joining(change.card));
         books.push_back(change.id);
         return;
     }
     forget(change.id, change.old_sha, change.location);
-    const auto [id, how] = library_.add(change.info, change.sha, change.size, change.location);
+    const auto [id, how] = library_.add(change.info, change.sha, change.size, change.location, false, joining(change.card));
     books.push_back(id);
     count(how);
 }

@@ -5,6 +5,7 @@
 #include "app.h"
 #include "books.h"
 #include "card_window.h"
+#include "dlbook.h"
 #include "notes_list.h"
 #include "reader.h"
 #include "sha256.h"
@@ -234,13 +235,58 @@ void App::export_notes(const std::vector<std::string>& ids, const std::vector<Bo
     say(filled(tr("Saved: %s"), {printable(utf8_of(*path))}));
 }
 
+// One file with the book, its card and notes, for another computer or another person.
+void App::cmd_pack() {
+    if (!selected()) return;
+    const std::string title = tr("Pack with the notes");
+    const auto card = library.get(selected()->id);
+    if (!card) throw LibraryError("the card cannot be read");
+    std::optional<BookFile> book;
+    for (const Json& f : (*card)["files"]) {
+        for (const Json& place : f["locations"]) {
+            const Location l = location_of(place);
+            try {
+                book = read_book(path_of(l.path), l.member);
+            } catch (const std::exception&) {       // the next copy
+                continue;
+            }
+            if (f["sha256"] == sha256(book->data)) break;
+            book.reset();
+        }
+        if (book) break;
+    }
+    if (!book) return ui.message(title, tr("The file of this book is missing or has changed."), true);
+    const int personal = ui.ask(title,
+                                tr("The file will hold the book, the card, the tags and all your notes and comments. Add your place in the "
+                                   "book, the status and the rating too?"),
+                                {to_translate("&Yes"), to_translate("&No")});
+    if (personal < 0) return;
+    const std::string author = sort_name(*card);
+    const auto path = ask_path(title, (author.empty() ? "" : author + " - ") + card_text(*card, "title") + ".dlbook");
+    if (!path) return;
+    const auto places = locations_of(*card);
+    if (std::any_of(places.begin(), places.end(), [&](const Location& l) { return l.path == utf8_of(*path); })) {
+        return ui.message(title, tr("This is the file of the book itself."), true);
+    }
+    std::optional<Picture> cover;
+    try {
+        cover = read_cover(book->name, book->data);
+    } catch (const std::exception&) {       // a damaged picture is not a reason to stop
+    }
+    write_atomic(disk_, *path, make_dlbook(*card, book->name, book->data, cover, personal == 0));
+    say(filled(tr("Saved: %s"), {printable(utf8_of(*path))}));
+}
+
 // Where to save a file. An existing one is replaced only after a question.
 std::optional<Path> App::ask_path(const std::string& title, const std::string& name) {
     Text safe = from_utf8(printable(name));
     for (char32_t& c : safe) {
         if (c < 0x20 || TextView(U"\\/:*?\"<>|").find(c) != TextView::npos) c = U'_';
     }
-    if (safe.size() > 80) safe = safe.substr(0, 70) + safe.substr(safe.size() - 3);        // with ".md"
+    if (safe.size() > 80) {
+        const Text ending = safe.substr(std::min(safe.rfind(U'.'), safe.size()));
+        safe = safe.substr(0, 80 - std::min<std::size_t>(ending.size(), 10)) + ending;
+    }
     const Path file = path_of(to_utf8(strip(safe, U" .")));
     const Path home = ui.top_folder.empty() ? home_dir() : ui.top_folder;
     const Path folder = save_folder_.empty() ? home : save_folder_;         // a name without a folder is a file in this one

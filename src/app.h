@@ -135,6 +135,7 @@ private:
     void cmd_about_book();
     void cmd_all_notes();
     void cmd_export();
+    void cmd_pack();
     void cmd_notes();
     void cmd_read();
     void cmd_recent();

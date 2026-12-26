@@ -78,6 +78,7 @@ add_library(dorli_core STATIC
   src/app.cpp
   src/app_commands.cpp
   src/archive.cpp
+  src/assessment.cpp
   src/book_epub.cpp
   src/book_fb2.cpp
   src/book_html.cpp
@@ -90,6 +91,7 @@ add_library(dorli_core STATIC
   src/card_window.cpp
   src/cards.cpp
   src/disk.cpp
+  src/dlbook.cpp
   src/drafts.cpp
   src/editor.cpp
   src/encodings.cpp
@@ -150,6 +152,7 @@ if(DORLI_TESTS)
     tests/unit/test_backup.cpp
     tests/unit/test_books.cpp
     tests/unit/test_cards.cpp
+    tests/unit/test_dlbook.cpp
     tests/unit/test_drafts.cpp
     tests/unit/test_editor.cpp
     tests/unit/test_input.cpp

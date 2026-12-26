@@ -45,6 +45,7 @@ F2               scan the folders: only new and changed files
 F3               add one book: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
 PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR and CHM get a card too, and
 Enter opens them in another program.
+A .dlbook file brings its card and notes along.
 Library, Folders which folders are scanned, with or without text files
 A book is recognized by its contents. If its file is moved or renamed,
 the card and the place stay with it after the next scan.
@@ -121,6 +122,7 @@ F2               сканировать папки: только новые и �
 F3               добавить: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
 У PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR и CHM тоже есть карточка,
 а Enter открывает их в другой программе.
+Файл .dlbook приносит с собой карточку и заметки.
 Библиотека, Папки   какие папки сканировать и брать ли текстовые файлы
 Книга узнаётся по содержимому. Если файл переместили или переименовали,
 карточка и место чтения останутся при нём после следующего сканирования.
@@ -197,6 +199,7 @@ F2               analyser les dossiers : fichiers nouveaux et modifiés
 F3               ajouter : FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
 PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR et CHM ont aussi une fiche ;
 Entrée les ouvre dans un autre programme.
+Un fichier .dlbook apporte sa fiche et ses notes.
 Bibliothèque, Dossiers   quels dossiers, avec ou sans fichiers texte
 Un livre est reconnu à son contenu. Si son fichier est déplacé ou
 renommé, la fiche et la page restent avec lui après l'analyse suivante.
@@ -275,6 +278,8 @@ F4, F6, Del              edit the comment, the color; delete
 F3                       comment on the whole book
 F2                       save what is listed as Markdown
 notes:any  comment:word  books with notes, with a word in the notes
+Book, Pack with the notes   one .dlbook file: the book, its card and
+                 notes. On another computer add it like any book.
 
 )";
 
@@ -318,6 +323,8 @@ F4, F6, Del              изменить комментарий, цвет; уд
 F3                       комментарий ко всей книге
 F2                       сохранить список в Markdown
 notes:any  comment:слово книги с заметками, со словом в заметках
+Книга, Упаковать с заметками   один файл .dlbook: книга, карточка и
+                 заметки. На другом компьютере добавьте его как книгу.
 
 )";
 
@@ -361,6 +368,8 @@ F4, F6, Suppr            modifier le commentaire, la couleur ; effacer
 F3                       commentaire sur tout le livre
 F2                       enregistrer la liste en Markdown
 notes:any  comment:mot   livres avec notes, avec un mot dans les notes
+Livre, Réunir avec les notes   un fichier .dlbook : le livre, sa fiche
+                 et ses notes. Ajoutez-le ailleurs comme un livre.
 
 )";
 

@@ -47,6 +47,7 @@ void App::read(const std::string& id, const std::optional<Json>& note) {
             const Path path = path_of(place.path);
             if (book || !file_exists(path)) continue;
             here = true;
+            if (is_external(f.value("type", ""))) return read_outside(id, f, place);
             draw();
             ui.put(0, status_y_, " " + tr("Opening the book...") + " ", Role::status_filter, ui.width());
             ui.show();
@@ -71,11 +72,7 @@ void App::read(const std::string& id, const std::optional<Json>& note) {
     }
     book->title = card_text(*card, "title");
     book->author = authors_of(*card);
-    library.update(id, [](Json& c) {
-        c["opened"] = utc_now();
-        if (c["status"] == "new" || c["status"] == "paused") c["status"] = "reading";
-        return true;
-    });
+    mark_opened(id);
     forget_said();
     Reader reader(*this, id, *book, card->contains("position") ? (*card)["position"] : Json(), note);
     if (reader.lost()) say(tr("The old place was not found in the text; starting from the beginning"));
@@ -91,6 +88,35 @@ void App::read(const std::string& id, const std::optional<Json>& note) {
             return true;
         });
     }
+}
+
+// PDF and other books that only another program can show.
+void App::read_outside(const std::string& id, const Json& file, const Location& place) {
+    const std::string type = file["type"], name = to_utf8(upper(from_utf8(type)));
+    Path path = path_of(place.path);
+    try {
+        if (!place.member.empty()) {        // a copy of the book out of the archive
+            path = library.cards().root() / "opened" / path_of(file.value("sha256", "") + "." + type);
+            if (!file_exists(path)) write_atomic(disk_, path, read_book(path_of(place.path), place.member).data, false);
+        }
+    } catch (const std::exception& e) {
+        return ui.message(name, tr("Cannot open the book:") + "\n" + printable(place.path) + "\n" + reason_text(e.what()), true);
+    }
+    if (!ui.desktop.open(path)) {
+        return ui.message(name, filled(tr("Books of this type cannot be read here yet, and no other program was found to open them. The file:\n%s"),
+                                       {printable(place.path)}));
+    }
+    mark_opened(id);
+    reload(id);
+    say(filled(tr("%s is opened in another program"), {name}));
+}
+
+void App::mark_opened(const std::string& id) {
+    library.update(id, [](Json& c) {
+        c["opened"] = utc_now();
+        if (c["status"] == "new" || c["status"] == "paused") c["status"] = "reading";
+        return true;
+    });
 }
 
 void App::cmd_read() {

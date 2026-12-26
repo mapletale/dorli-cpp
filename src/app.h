@@ -62,6 +62,8 @@ public:
     // ---------------------------------------------------------- reading and notes, see reading.cpp
     // Opens the book where the reading stopped, or at one of its notes.
     void read(const std::string& id, const std::optional<Json>& note = std::nullopt);
+    void read_outside(const std::string& id, const Json& file, const Location& place);
+    void mark_opened(const std::string& id);
     // The name of a bookmark or the comment of a highlight. note: from the card, or a new one that is saved with its
     // text. Returns false if the user has left it as it was.
     bool edit_note(const std::string& id, const Json& note, const std::string& title);

@@ -71,8 +71,11 @@ present library is saved to `backups` in the folder with the data.
 
 ## Books and data
 
-FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. The files of books are never changed: a card is found
-by the contents of the file, so files can be moved and renamed. The next scan reads only what is new.
+FB2, FB2.ZIP, EPUB, DOCX, ODT, HTML, Markdown and TXT are read. PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR and CHM
+get a card with the facts from the file, and Enter opens them in another program.
+
+The files of books are never changed: a card is found by the contents of the file, so files can be moved and renamed.
+The next scan reads only what is new. Facts that calibre has written to `metadata.opf` are used too.
 
 Typing can be tried in your terminal:
 
@@ -121,7 +124,7 @@ On Debian and Ubuntu it can be built without vcpkg:
 
 ```sh
 sudo apt install cmake ninja-build g++ pkg-config libutf8proc-dev nlohmann-json3-dev catch2 \
-  libexpat1-dev libzip-dev libpcre2-dev libsqlite3-dev
+  libexpat1-dev libzip-dev libpcre2-dev libsqlite3-dev zlib1g-dev
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
@@ -162,7 +165,7 @@ python tests/fuzz/seeds.py seeds && mkdir -p found && build-fuzz/fuzz_books -max
 
 A release is made by a tag with the version of `CMakeLists.txt`, such as `v0.1.0`, and its text is in `docs/releases`. The
 archives are built, started on systems where nothing is installed for them, and put into the release of the tag, or into a
-draft if there is none. What only a person can
+draft if there is none. Every system goes on by itself, so a missing Mac does not hold the others. What only a person can
 see is in [docs/manual-checks.md](docs/manual-checks.md).
 
 ## License

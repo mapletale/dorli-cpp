@@ -57,7 +57,8 @@ void check(const dorli::Book& book) {
 }  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
-    static constexpr const char* names[] = {"a.fb2", "a.html", "a.epub", "a.docx", "a.odt", "a.txt", "a.md", "a.fb2.zip"};
+    static constexpr const char* names[] = {"a.fb2", "a.html", "a.epub", "a.docx", "a.odt", "a.txt", "a.md", "a.fb2.zip",
+                                             "a.mobi", "a.pdf", "a.rtf"};
     if (size == 0) return 0;
     const std::string name = names[data[0] % std::size(names)];
     const std::string_view file(reinterpret_cast<const char*>(data) + 1, size - 1);

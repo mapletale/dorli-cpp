@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "dorli-cpp",
-  "version-string": "0.1.1-dev",
+  "version-string": "0.2.0-dev",
   "license": "MIT",
   "builtin-baseline": "d07e37a8b507a250a09696253b41e1a82df0240e",
   "dependencies": [
@@ -10,7 +10,8 @@
     "nlohmann-json",
     { "name": "pcre2", "default-features": false },
     { "name": "sqlite3", "default-features": false },
-    "utf8proc"
+    "utf8proc",
+    "zlib"
   ],
   "features": {
     "tests": {

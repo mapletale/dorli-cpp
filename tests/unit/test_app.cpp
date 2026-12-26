@@ -7,6 +7,7 @@
 #include "faulty_disk.h"
 #include "help.h"
 #include "program.h"
+#include "zipped.h"
 #include "sha256.h"
 #include "translation.h"
 #include "unicode.h"
@@ -65,6 +66,38 @@ TEST_CASE("status, rating and tags of many books") {
     CHECK(p.cards()["Бета"]["tags"] == Json::array({"Потом"}));
     p.run("M-l 't' 'фант' Enter 'r' 'Потом' Enter Esc");
     CHECK(p.cards()["Альфа"]["tags"] == Json::array({"Потом"}));
+}
+
+TEST_CASE("a PDF is opened in another program") {
+    Program p;
+    put(p.books / "Лем - Солярис.pdf", "%PDF-1.4");
+    p.scan();
+    p.desktop.has_programs = false;
+    p.run("'солярис' Enter");
+    CHECK(p.showed("cannot be read here"));
+    CHECK(p.cards()["Солярис"]["status"] == "new");
+    p.desktop.has_programs = true;
+    p.run("'солярис' Enter");
+    CHECK(p.shows("PDF is opened in another program"));
+    CHECK(p.cards()["Солярис"]["status"] == "reading");
+    REQUIRE(p.desktop.opened.size() == 2);
+    CHECK(p.desktop.opened[1] == p.books / path_of("Лем - Солярис.pdf"));
+
+    // A card of Dornix Library may point into an archive: the program gets a copy.
+    put(p.books / "a.zip", zipped({{"in/side.pdf", "%PDF-1.4"}}));
+    {
+        Library library(p.disk, p.data);
+        const std::string id = library.find("солярис", Order::title).at(0)->id;
+        library.update(id, [&](Json& card) {
+            card["files"][0]["locations"][0]["path"] = utf8_of(p.books / "a.zip");
+            card["files"][0]["locations"][0]["member"] = "in/side.pdf";
+            return true;
+        });
+    }
+    p.run("'солярис' Enter");
+    REQUIRE(p.desktop.opened.size() == 3);
+    CHECK(p.desktop.opened[2].extension() == ".pdf");
+    CHECK(read_file(p.desktop.opened[2]) == "%PDF-1.4");
 }
 
 TEST_CASE("virtual libraries") {

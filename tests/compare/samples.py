@@ -5,7 +5,9 @@ The same number always gives the same book, so a difference can be looked at aga
 
 import io
 import random
+import struct
 import zipfile
+import zlib
 
 LONG = ("Мы стояли в местечке. Жизнь армейского офицера известна. Утром ученье, манеж; "
         "обед у полкового командира или в трактире; вечером пунш и карты. ")
@@ -307,6 +309,115 @@ class Maker:
             out = ["---", "title: 'Имя'", "author: Кто", "date: 1854-08-09", "lang: ru", "---"] + out
         return self.r.choice(["\n", "\n", "\r\n"]).join(out)
 
+    # ------------------------------------------------------------ books of other programs
+    def fact(self):
+        return self.r.choice(["", "Leo Tolstoy; A. Maude", "Simmons, Dan", "a, b, c", "War & Peace", "Unknown", "1989-05-26", "9780385249492",
+                              "Microsoft Word - ch1.doc", "book.PDF", "ru", "<p>Seven &amp; one</p><p>two", "Мир", "a;b , c", "x" * 60,
+                              self.text(0, 5)])
+
+    def mobi(self):
+        r = self.r
+        codec = r.choice(["utf-8", "utf-8", "cp1252"])
+        facts = [(r.choice([100, 101, 103, 104, 105, 106, 503, 524, 777]), self.fact().encode(codec, "replace"))
+                 for _i in range(r.randint(0, 9))]
+        if r.random() < 0.7:
+            facts.append((201, struct.pack(">I", r.choice([0, 0, 0, 1, 9])) + b"!" * (r.random() < 0.1)))
+        r.shuffle(facts)
+        body = b"".join(struct.pack(">II", kind, len(v) + 8) + v for kind, v in facts)
+        exth = b"EXTH" + struct.pack(">II", 12 + len(body), len(facts) + (r.random() < 0.05)) + body
+        title = self.fact().encode(codec, "replace")
+        head = bytearray(232)
+        head[0:4] = r.choice([b"MOBI"] * 9 + [b"TEXT"])
+        struct.pack_into(">I", head, 4, 232)
+        struct.pack_into(">I", head, 12, 65001 if codec == "utf-8" else 1252)
+        struct.pack_into(">I", head, 92, 1)
+        struct.pack_into(">I", head, 112, r.choice([0x40, 0x40, 0x50, 0]))
+        struct.pack_into(">II", head, 68, 16 + 232 + len(exth), len(title))
+        first = struct.pack(">HHIHHHH", 1, 0, 0, 0, 4096, r.choice([0, 0, 0, 2]), 0) + bytes(head) + exth + title
+        start = 78 + 16
+        out = b"\0" * 60 + b"BOOKMOBI" + b"\0" * 8 + struct.pack(">H", 2)
+        out += struct.pack(">II", start, 0) + struct.pack(">II", start + len(first), 0) + first
+        return out + r.choice([b"\x89PNG\r\n", b"\xff\xd8\xff", b"text", b""]) + b"data" * r.randint(0, 9)
+
+    azw3 = mobi
+
+    def pdf_string(self):
+        text, r = self.fact(), self.r
+        if r.random() < 0.3:
+            raw = r.choice([b"\xfe\xff" + text.encode("utf-16-be"), b"\xef\xbb\xbf" + text.encode("utf-8"), b"\xff\xfe" + text.encode("utf-16-le")])
+            digits = raw.hex() if r.random() < 0.5 else raw.hex().upper()
+            return b"<" + (digits[:9] + r.choice(["", " ", "\n"]) + digits[9:-1 if r.random() < 0.1 else None]).encode() + b">"
+        out = b""
+        for c in text.encode("latin-1", "replace"):
+            c = bytes([c])
+            n = r.random()
+            if c in b"()\\" and n < 0.9:
+                out += b"\\" + c
+            elif n < 0.05:
+                out += b"\\%03o" % c[0]
+            elif n < 0.1:
+                out += r.choice([b"\\n", b"\\\n", b"\\\r\n", b"(in)", b"\\7", b"\\b", b"\\t", b"\\q"]) + c
+            else:
+                out += c
+        return b"(" + out + b")"
+
+    def pdf(self):
+        r = self.r
+        gap = lambda: r.choice([b" ", b"\n", b"\r\n", b"  "])
+        facts = b"<<" + b"".join(b" /" + k + r.choice([b"", b" ", b"\n"]) + self.pdf_string() for k in
+                                 r.sample([b"Title", b"Author", b"Subject", b"Keywords", b"Producer", b"TitleX"], r.randint(0, 6))) + b" >>"
+        out = b"%PDF-1.5\n" + b"4 0 obj << /Length 9 >> endobj\n" * r.randint(0, 2)
+        number = r.choice([b"1", b"12", b"7"])
+        if r.random() < 0.5:
+            out += number + gap() + b"0" + gap() + b"obj" + r.choice([b"\n", b"", b" "]) + facts + gap() + b"endobj\n"
+        else:
+            other = b"<< /Producer (x) >> "
+            table = r.choice([b"4 0 %s %d " % (number, len(other)), b"%s %d" % (number, len(other)), b"4 0 %s x " % number])
+            packed = zlib.compress(table + other + facts)
+            if r.random() < 0.1:
+                packed = packed[:len(packed) // 2]
+            out += b"3 0 obj\n<< /Type /ObjStm /N 2 /First %d%s >>" % (len(table), r.choice([b"", b" /Filter /FlateDecode", b" /X << /Y 1 >>"]))
+            out += r.choice([b"", b"\n", b" "]) + b"stream" + r.choice([b"\n", b"\r\n"]) + packed + b"\nendstream\nendobj\n"
+        if r.random() < 0.4:
+            inner = "".join("<%s>%s</%s>" % (t, body, t) for t, body in (
+                (t, r.choice([self.text(0, 4), "<r:Alt><r:li>%s</r:li><r:li>%s</r:li></r:Alt>" % (self.text(0, 3), self.text(0, 3)),
+                              "<r:value>%s</r:value>" % self.text(0, 2), "3.0", "2001-02-03"]))
+                for t in (r.choice(["dc:title", "dc:creator", "dc:subject", "dc:description", "dc:language", "dc:date", "c:series",
+                                    "c:series_index", "dc:publisher", "x:isbn", "x:other"]) for _i in range(r.randint(0, 6)))))
+            out += ("<x:xmpmeta xmlns:x='adobe:ns:meta/' xmlns:dc='http://purl.org/dc/elements/1.1/' xmlns:c='c' xmlns:r='r'>%s"
+                    "</x:xmpmeta>\n" % inner).encode("utf-8")
+        if r.random() < 0.1:
+            out += b"trailer << /Info 99 0 R >>\n"
+        out += b"trailer << /Info" + gap() + number + gap() + b"0" + gap() + b"R" + b" /Encrypt 5 0 R" * (r.random() < 0.1) + b" >>"
+        return out
+
+    def rtf(self):
+        r = self.r
+        codec = r.choice(["1251", "1252", "1250"])
+
+        def coded(text):
+            out = ""
+            for c in text:
+                if c in "\\{}":
+                    out += "\\" + c
+                elif c < "\x80":
+                    out += c
+                elif r.random() < 0.5 and c < "\U00010000":
+                    out += "\\u%d%s" % (ord(c) if r.random() < 0.5 else ord(c) - 65536, r.choice(["?", "", " ", "\\'3f", " ?"]))
+                else:
+                    out += "".join("\\'%02x" % b for b in c.encode("cp" + codec, "replace"))
+            return out
+        out = "{\\rtf1\\ansi" + "\\ansicpg" * (r.random() < 0.8) + codec + "{\\fonttbl" + "{\\f1 Arial;}" * r.choice([1, 9, 6000]) + "}"
+        out += "{\\info" + "".join("{\\%s %s}" % (k, coded(self.fact())) for k in
+                                   r.sample(["title", "author", "subject", "title", "company"], r.randint(0, 5))) + "}"
+        return (out + "text\\par}").encode("ascii")
+
+    def djvu(self):
+        return self.r.choice([b"AT&TFORM....DJVM", b"nothing"])
+
+    def doc(self):
+        return self.r.choice([b"\xd0\xcf\x11\xe0....", b"nothing"])
+
 
 def encoded(r, text, xml=False):
     codec = r.choice(CODECS)
@@ -342,7 +453,7 @@ def spoiled(r, data):
     return bytes(data)
 
 
-KINDS = ["fb2", "html", "epub", "docx", "odt", "txt", "md", "fb2.zip"]
+KINDS = ["fb2", "html", "epub", "docx", "odt", "txt", "md", "fb2.zip", "mobi", "pdf", "rtf", "azw3", "djvu", "doc"]
 NAMES = ["Иван Петров - Цикл 02 - Книга", "book", "A, B - Title", "x.y", "Имя_файла [3]", "a - (Series #7) - b - c"]
 
 
@@ -355,7 +466,7 @@ def make(seed):
         data = encoded(r, maker.fb2(), xml=True)
         if kind == "fb2.zip":
             data = zipped({"readme.txt": "x", "Книга.fb2": data})
-    elif kind in ("epub", "docx", "odt"):
+    elif kind in ("epub", "docx", "odt", "mobi", "azw3", "pdf", "rtf", "djvu", "doc"):
         data = getattr(maker, kind)()
     else:
         data = encoded(r, getattr(maker, kind)())

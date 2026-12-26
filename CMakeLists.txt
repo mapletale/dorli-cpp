@@ -5,7 +5,7 @@ if(DORLI_TESTS)
   list(APPEND VCPKG_MANIFEST_FEATURES "tests")
 endif()
 
-project(dorli-cpp VERSION 0.1.1 LANGUAGES C CXX)
+project(dorli-cpp VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +39,7 @@ endif()
 find_package(nlohmann_json 3.11 CONFIG REQUIRED)
 find_package(EXPAT REQUIRED)
 find_package(SQLite3 REQUIRED)
+find_package(ZLIB REQUIRED)
 
 # vcpkg has CMake packages for libzip and PCRE2; those of Linux distributions are not always whole.
 if(DEFINED VCPKG_TARGET_TRIPLET)
@@ -94,6 +95,9 @@ add_library(dorli_core STATIC
   src/encodings.cpp
   src/help.cpp
   src/html_parser.cpp
+  src/info_mobi.cpp
+  src/info_pdf.cpp
+  src/info_rtf.cpp
   src/input.cpp
   src/input_windows.cpp
   src/json.cpp
@@ -129,7 +133,7 @@ add_library(dorli_core STATIC
 target_include_directories(dorli_core PUBLIC src)
 target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}$<$<NOT:$<BOOL:${DORLI_RELEASE}>>:-dev>")
 target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json
-                      PRIVATE EXPAT::EXPAT SQLite::SQLite3 ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
+                      PRIVATE EXPAT::EXPAT SQLite::SQLite3 ZLIB::ZLIB ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
 
 add_executable(dorli src/main.cpp src/commands.cpp src/input_test.cpp)
 target_link_libraries(dorli PRIVATE dorli_core)

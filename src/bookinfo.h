@@ -24,7 +24,7 @@ struct BookInfo {
     std::vector<std::string> tags;      // only from calibre
     std::string annotation;
     int rating = 0;                     // only from calibre, 0 to 5
-    std::string format;                 // "fb2", "epub", "docx", "odt", "html", "md", "txt"
+    std::string format;                 // "fb2", "epub", "docx", "odt", "html", "md", "txt" or one of is_external()
     bool drm = false;
 };
 
@@ -47,6 +47,8 @@ std::optional<Picture> read_cover(std::string_view name, std::string_view data);
 
 // "War and Peace.FB2" -> "fb2"
 std::string format_of(std::string_view name);
+// Books of this format get a card, but only another program can show them.
+bool is_external(std::string_view format);
 // "Leo Tolstoy" -> "Tolstoy Leo"; a name that already has a comma keeps its order.
 std::string surname_first(std::string_view name);
 // "eng" -> "en"; other codes and names stay as they are.

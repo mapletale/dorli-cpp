@@ -43,6 +43,8 @@ Library, Tags of the library   rename, join and delete tags
 ## Adding books
 F2               scan the folders: only new and changed files
 F3               add one book: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
+PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR and CHM get a card too, and
+Enter opens them in another program.
 Library, Folders which folders are scanned, with or without text files
 A book is recognized by its contents. If its file is moved or renamed,
 the card and the place stay with it after the next scan.
@@ -117,6 +119,8 @@ Ctrl+B, Ctrl+E   показать или скрыть панель тегов, �
 ## Добавление книг
 F2               сканировать папки: только новые и изменённые файлы
 F3               добавить: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
+У PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR и CHM тоже есть карточка,
+а Enter открывает их в другой программе.
 Библиотека, Папки   какие папки сканировать и брать ли текстовые файлы
 Книга узнаётся по содержимому. Если файл переместили или переименовали,
 карточка и место чтения останутся при нём после следующего сканирования.
@@ -191,6 +195,8 @@ Bibliothèque, Étiquettes   renommer, réunir et supprimer
 ## Ajouter des livres
 F2               analyser les dossiers : fichiers nouveaux et modifiés
 F3               ajouter : FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
+PDF, MOBI, AZW3, RTF, DOC, DJVU, CBZ, CBR et CHM ont aussi une fiche ;
+Entrée les ouvre dans un autre programme.
 Bibliothèque, Dossiers   quels dossiers, avec ou sans fichiers texte
 Un livre est reconnu à son contenu. Si son fichier est déplacé ou
 renommé, la fiche et la page restent avec lui après l'analyse suivante.

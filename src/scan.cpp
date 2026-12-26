@@ -21,6 +21,9 @@ constexpr const char* too_large = "the file is too large";
 constexpr const char* backup_sign = "dorlib-backup.json";      // an archive with it is a backup of a library
 
 constexpr std::array<std::string_view, 4> book_ends = {".fb2", ".epub", ".docx", ".odt"};
+// They get a card and are opened in other programs. In archives they are left alone, as in Dornix Library.
+constexpr std::array<std::string_view, 10> external_ends = {".pdf", ".mobi", ".azw", ".azw3", ".prc", ".djvu", ".djv", ".cbz", ".cbr", ".chm"};
+constexpr std::array<std::string_view, 2> external_text_ends = {".rtf", ".doc"};
 constexpr std::array<std::string_view, 7> text_ends = {".txt", ".text", ".md", ".markdown", ".htm", ".html", ".xhtml"};
 
 template <std::size_t N>
@@ -55,7 +58,8 @@ std::string reason_of(const DiskError& e) { return e.code().message(); }
 
 bool is_wanted(std::string_view name, bool texts) {
     const std::string low = lower_name(name);
-    return ends_with(low, book_ends) || low.ends_with(".zip") || (texts && ends_with(low, text_ends));
+    return ends_with(low, book_ends) || ends_with(low, external_ends) || low.ends_with(".zip") ||
+           (texts && (ends_with(low, text_ends) || ends_with(low, external_text_ends)));
 }
 
 BookFile read_book(const Path& path, const std::string& member) {

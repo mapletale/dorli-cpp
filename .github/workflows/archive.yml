@@ -1,0 +1,111 @@
+# One archive with the program: it is built, started on systems where nothing was installed for it, and attached to the
+# release. release.yml calls this for every system, so that no system waits for the computers of another one.
+name: archive
+
+on:
+  workflow_call:
+    inputs:
+      system: { type: string, required: true }
+      os: { type: string, required: true }
+      triplet: { type: string, required: true }
+      arch: { type: string, default: "" }                   # of macOS
+      checks: { type: string, default: "[]" }               # [{"name":, "os":, "image":}], where the program is started
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The tag and the version are the same
+        if: github.ref_type == 'tag'
+        run: '[ "$GITHUB_REF_NAME" = "v$(python tools/package.py --version)" ]'
+      - uses: ./.github/actions/vcpkg
+        with:
+          key: ${{ inputs.os }}-${{ inputs.triplet }}-release
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DDORLI_RELEASE=ON -DDORLI_TESTS=OFF \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_OVERLAY_TRIPLETS="$PWD/cmake/triplets" -DVCPKG_TARGET_TRIPLET=${{ inputs.triplet }} \
+            ${{ inputs.arch && format('-DCMAKE_OSX_ARCHITECTURES={0} -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0', inputs.arch) || '' }}
+          cmake --build build --config Release --parallel
+      - name: Archive
+        run: |
+          program=build/dorli
+          if [ "$RUNNER_OS" = Windows ]; then program=build/Release/dorli.exe; fi
+          python tools/package.py --program $program --libraries build/vcpkg_installed/${{ inputs.triplet }} \
+            --system ${{ inputs.system }} --out dist
+      # Here and not on a computer of its own: they are few, and a release waited for one. The check looks at the
+      # libraries that the program needs.
+      - name: Start the program on Apple silicon
+        if: inputs.system == 'macos-arm64'
+        run: |
+          mkdir program
+          tar -xzf dist/*.tar.gz -C program
+          sh tests/clean/check.sh "$(echo "$PWD"/program/*/dorli)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.system }}
+          path: dist/*
+          if-no-files-found: error
+
+  check:
+    name: ${{ matrix.name }}
+    needs: build
+    if: inputs.checks != '[]'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.checks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.system }}
+          path: dist
+      - name: Start the program
+        run: |
+          mkdir program
+          case $(echo dist/*) in
+            *.zip) "$SYSTEMROOT/System32/tar.exe" -xf dist/*.zip -C program ;;   # Git for Windows has no unzip
+            *) tar -xzf dist/*.tar.gz -C program ;;
+          esac
+          folder=$(echo program/*)
+          ls -R "$folder"
+          if [ -n "${{ matrix.image }}" ]; then
+            docker run --rm -v "$PWD:/work:ro" -w /work ${{ matrix.image }} sh tests/clean/check.sh "/work/$folder/dorli"
+          elif [ "$RUNNER_OS" = Windows ]; then
+            sh tests/clean/check.sh "$PWD/$folder/dorli.exe"
+          else
+            sh tests/clean/check.sh "$PWD/$folder/dorli"
+          fi
+
+  attach:
+    name: Attach to the release
+    needs: [build, check]
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && needs.build.result == 'success' &&
+      (needs.check.result == 'success' || needs.check.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.system }}
+          path: dist
+      - run: gh release upload "$GITHUB_REF_NAME" --clobber dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

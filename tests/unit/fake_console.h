@@ -63,9 +63,10 @@ struct FakeConsole : dorli::Console {
 struct FakeDesktop : dorli::Desktop {
     std::string clipboard;
     std::vector<dorli::Path> opened;
+    bool has_programs = true;
     bool open(const dorli::Path& file) override {
         opened.push_back(file);
-        return true;
+        return has_programs;
     }
     bool copy(const std::string& text) override {
         clipboard = text;

@@ -15,6 +15,7 @@
 #include "archive.h"
 #include "library.h"
 #include "scan.h"
+#include "translation.h"
 
 namespace dorli {
 
@@ -105,9 +106,9 @@ void discard_copy(Disk& disk, const Path& path);
 bool has_contents(const Path& path, const std::string& sha);
 
 // Reasons in Originals::kept
-inline constexpr const char* kept_calibre = "they belong to a calibre library, which needs them";
-inline constexpr const char* kept_dornix = "they belong to Dornix Library, which needs them";
-inline constexpr const char* kept_archive = "the archives hold other files too";
-inline constexpr const char* kept_dlbook = ".dlbook files are kept: they hold notes";
+inline constexpr const char* kept_calibre = to_translate("they belong to a calibre library, which needs them");
+inline constexpr const char* kept_dornix = to_translate("they belong to Dornix Library, which needs them");
+inline constexpr const char* kept_archive = to_translate("the archives hold other files too");
+inline constexpr const char* kept_dlbook = to_translate(".dlbook files are kept: they hold notes");
 
 }  // namespace dorli

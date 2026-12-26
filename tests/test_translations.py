@@ -8,7 +8,7 @@ LITERAL = r'"((?:[^"\\]|\\.)*)"'
 CALL = re.compile(r'(?:\btr|\bto_translate|BookError|LibraryError)\(((?:\s*%s)+)\s*\)' % LITERAL.replace("(", "(?:", 1))
 # said by the parts of the program that know nothing about languages
 REASONS = {"no text inside", "the folder is not available", "the file is too large", "no book inside the archive"}
-NOT_SHOWN = {"damaged file: no text inside", "not a card"}
+NOT_SHOWN = {"...", "damaged file: no text inside", "not a card"}
 
 
 def table():
@@ -20,7 +20,7 @@ def table():
 
 def used():
     found = set(REASONS)
-    for file in SRC.glob("*.cpp"):
+    for file in [*SRC.glob("*.cpp"), *SRC.glob("*.h")]:
         for call in CALL.finditer(file.read_text(encoding="utf-8")):
             found.add("".join(re.findall(LITERAL, call.group(1))))
     return found - NOT_SHOWN

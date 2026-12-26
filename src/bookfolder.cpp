@@ -12,6 +12,7 @@
 #include "regex.h"
 #include "scan.h"
 #include "sha256.h"
+#include "translation.h"
 
 namespace dorli {
 
@@ -19,7 +20,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr const char* gone = "the file is missing or has changed";
+constexpr const char* gone = to_translate("the file is missing or has changed");
 constexpr int errors_in_a_row = 10;
 
 bool goes_on(const Steps& steps, const std::string& what, std::size_t done, std::size_t total) {
@@ -428,7 +429,7 @@ std::string Originals::remove_one(const std::string& path) {
                 const bool same_file = std::filesystem::equivalent(path_of(copy), file, e);
                 return !same_file && !e && has_contents(path_of(copy), sha);
             });
-            if (!safe) return "there is no good copy in the book folder";
+            if (!safe) return to_translate("there is no good copy in the book folder");
             if (!source.read(here, sha)) return gone;
             ids.insert(id);
         }

@@ -5,6 +5,7 @@
 
 #include "sha256.h"
 #include "times.h"
+#include "translation.h"
 
 namespace dorli {
 
@@ -83,7 +84,7 @@ bool is_packed(const std::string& name) {
     return false;
 }
 
-constexpr const char* bad_disk = "the backup was written with errors; is the disk all right?";
+constexpr const char* bad_disk = to_translate("the backup was written with errors; is the disk all right?");
 
 }  // namespace
 

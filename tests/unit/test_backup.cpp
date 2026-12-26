@@ -421,7 +421,7 @@ using Titles = std::set<std::string>;
 // A library with a book in an archive, one with facts beside it and one that is gone; and its backup with the books.
 struct FullBackup {
     Program p;
-    Path file = p.t.path / "full.zip", data = p.t.path / "other", own = p.t.path / path_of("Книги");
+    Path file = p.t.path / "full.zip", data = p.t.path / "other", own = p.t.path / path_of("Мои книги");
     FullBackup() {
         put(p.books / "a.opf", "<package/>");
         put(p.books / "z.zip", zipped({{"in/zima.fb2", fb2("Зима")}}));

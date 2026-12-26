@@ -326,10 +326,11 @@ TEST_CASE("the windows of the book folder") {
         CHECK(p.cards().size() == 2);
 
         // to another folder
-        p.run("M-l 'o' End Enter C-a '" + utf8_of(p.t.path / "other") + "' Enter Enter Esc");
+        p.run("M-l 'o' End Enter '" + utf8_of(p.t.path / "other") + "' Enter Enter Esc");
         CHECK(p.showed("Move the books from the old folder?"));
         CHECK(tree(own).empty());
         CHECK(tree(p.t.path / "other").size() == 2);
+        CHECK(option("book_folder") == utf8_of(p.t.path / "other"));
     }
     SECTION("no") {
         p.run("Enter 'n'", nullptr, {utf8_of(p.books)});

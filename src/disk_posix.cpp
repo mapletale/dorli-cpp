@@ -51,10 +51,8 @@ private:
     int fd_;
 };
 
-}  // namespace
-
-void Disk::write(const Path& path, std::string_view data, bool durable) {
-    File file(path, O_WRONLY | O_CREAT | O_TRUNC);
+void put(const Path& path, int flags, std::string_view data, bool durable) {
+    File file(path, O_WRONLY | O_CREAT | flags);
     while (!data.empty()) {
         const ssize_t n = ::write(file.fd(), data.data(), data.size());
         if (n >= 0) {
@@ -66,6 +64,12 @@ void Disk::write(const Path& path, std::string_view data, bool durable) {
     if (durable) file.sync();
     file.close();
 }
+
+}  // namespace
+
+void Disk::write(const Path& path, std::string_view data, bool durable) { put(path, O_TRUNC, data, durable); }
+
+void Disk::append(const Path& path, std::string_view data, bool durable) { put(path, O_APPEND, data, durable); }
 
 void Disk::replace(const Path& from, const Path& to) {
     if (std::rename(from.c_str(), to.c_str()) != 0) fail(to);

@@ -1,10 +1,12 @@
 #include "archive.h"
 
 #include <zip.h>
+#include <zlib.h>
 
 #include <optional>
 
 #include "encodings.h"
+#include "times.h"
 
 namespace dorli {
 
@@ -201,46 +203,139 @@ std::string Zip::read_from(void* opened, std::size_t index) {
     return out;
 }
 
-std::string make_zip(const std::vector<ZipFile>& files, const std::function<void(double)>& progress) {
-    zip_error_t error;
-    zip_error_init(&error);
-    const std::unique_ptr<zip_source_t, decltype(&zip_source_free)> out(zip_source_buffer_create(nullptr, 0, 0, &error), zip_source_free);
-    if (!out) throw ZipError(message(&error));
-    zip_source_keep(out.get());
-    std::unique_ptr<zip_t, decltype(&zip_discard)> archive(zip_open_from_source(out.get(), ZIP_TRUNCATE, &error), zip_discard);
-    if (!archive) {
-        zip_source_free(out.get());
-        throw ZipError(message(&error));
+// ---------------------------------------------------------------- writing
+namespace {
+
+constexpr std::uint64_t max32 = 0xFFFFFFFF, max16 = 0xFFFF;
+
+template <typename T>
+void add_number(std::string& to, T n) {
+    for (std::size_t i = 0; i < sizeof(T); ++i) to += static_cast<char>(static_cast<std::uint64_t>(n) >> (8 * i) & 0xFF);
+}
+void add16(std::string& to, std::uint64_t n) { add_number(to, static_cast<std::uint16_t>(std::min(n, max16))); }
+void add32(std::string& to, std::uint64_t n) { add_number(to, static_cast<std::uint32_t>(std::min(n, max32))); }
+
+// The time as ZIP keeps it, in two seconds.
+std::uint32_t zip_time() {
+    const std::string now = utc_now();          // 2026-01-02T03:04:05Z
+    const auto part = [&](std::size_t from, std::size_t size) { return static_cast<std::uint32_t>(std::stoul(now.substr(from, size))); };
+    return (part(0, 4) - 1980) << 25 | part(5, 2) << 21 | part(8, 2) << 16 | part(11, 2) << 11 | part(14, 2) << 5 | part(17, 2) / 2;
+}
+
+std::string deflated(std::string_view data) {
+    z_stream z{};
+    if (deflateInit2(&z, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK) throw ZipError("deflate");
+    std::string out(deflateBound(&z, static_cast<uLong>(data.size())), '\0');
+    z.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(data.data()));
+    z.avail_in = static_cast<uInt>(data.size());
+    z.next_out = reinterpret_cast<Bytef*>(out.data());
+    z.avail_out = static_cast<uInt>(out.size());
+    const int result = deflate(&z, Z_FINISH);
+    out.resize(z.total_out);
+    deflateEnd(&z);
+    if (result != Z_STREAM_END) throw ZipError("deflate");
+    return out;
+}
+
+}  // namespace
+
+ZipWriter::ZipWriter(std::function<void(std::string_view)> out) : out_(std::move(out)), time_(zip_time()) {}
+
+void ZipWriter::put(std::string_view bytes) {
+    out_(bytes);
+    at_ += bytes.size();
+}
+
+namespace {
+
+// Does packing make it smaller? Large files are often packed inside, as a PDF is, and packing them again only takes time.
+bool can_be_packed(std::string_view data) {
+    constexpr std::size_t large = 1 << 20, sample = 32 << 10, count = 8;
+    if (data.size() < large) return true;
+    std::string samples;
+    for (std::size_t n = 0; n < count; ++n) samples += data.substr((data.size() - sample) / (count - 1) * n, sample);
+    return deflated(samples).size() < samples.size() / 100 * 95;
+}
+
+}  // namespace
+
+void ZipWriter::add(std::string_view name, std::string_view data, bool pack) {
+    // Then every size fits into 32 bits, and only the places in the archive may need 64.
+    if (data.size() > Zip::max_unpacked || name.size() > max16) throw ZipTooLarge("the file is too large");
+    pack = pack && can_be_packed(data);
+    std::string packed = pack ? deflated(data) : std::string();
+    if (packed.size() >= data.size()) pack = false;
+    const std::string_view body = pack ? std::string_view(packed) : data;
+    const std::uint64_t place = at_;
+    const bool far = place >= max32;
+
+    std::string about;                          // the same in both headers
+    add16(about, 0x0800);                       // the name is in UTF-8
+    add16(about, pack ? 8 : 0);
+    add32(about, time_);
+    add32(about, crc32(0, reinterpret_cast<const Bytef*>(data.data()), static_cast<uInt>(data.size())));
+    add32(about, body.size());
+    add32(about, data.size());
+    add16(about, name.size());
+
+    std::string head = "PK\3\4";
+    add16(head, 20);
+    head += about;
+    add16(head, 0);
+    head += name;
+    put(head);
+    put(body);
+
+    table_ += "PK\1\2";
+    add16(table_, far ? 45 : 20);
+    add16(table_, far ? 45 : 20);
+    table_ += about;
+    add16(table_, far ? 12 : 0);
+    table_.append(10, '\0');                     // no comment, the first disk, no attributes
+    add32(table_, place);
+    table_ += name;
+    if (far) {
+        add16(table_, 1);
+        add16(table_, 8);
+        add_number(table_, place);
     }
-    zip_error_fini(&error);
-    for (const ZipFile& f : files) {
-        zip_source_t* data = zip_source_buffer(archive.get(), f.data.data(), f.data.size(), 0);
-        if (!data || zip_file_add(archive.get(), f.name.c_str(), data, ZIP_FL_ENC_UTF_8) < 0) {
-            zip_source_free(data);
-            throw ZipError(zip_strerror(archive.get()));
-        }
+    ++count_;
+}
+
+void ZipWriter::finish() {
+    const std::uint64_t place = at_, size = table_.size();
+    put(table_);
+    std::string end;
+    if (count_ >= max16 || place >= max32 || size >= max32) {
+        const std::uint64_t large = at_;
+        end += "PK\6\6";
+        add_number(end, std::uint64_t{44});
+        add16(end, 45);
+        add16(end, 45);
+        add32(end, 0);
+        add32(end, 0);
+        for (const std::uint64_t n : {count_, count_, size, place}) add_number(end, n);
+        end += "PK\6\7";
+        add32(end, 0);
+        add_number(end, large);
+        add32(end, 1);
     }
-    if (progress) {
-        const auto tell = [](zip_t*, double part, void* to) { (*static_cast<const std::function<void(double)>*>(to))(part); };
-        zip_register_progress_callback_with_state(archive.get(), 0.02, tell, nullptr,
-                                                  const_cast<std::function<void(double)>*>(&progress));
-    }
-    if (zip_close(archive.get()) != 0) throw ZipError(zip_strerror(archive.get()));
-    static_cast<void>(archive.release());
-    zip_stat_t stat;
-    zip_stat_init(&stat);
-    const auto failed = [&] { return ZipError(zip_error_strerror(zip_source_error(out.get()))); };
-    if (zip_source_stat(out.get(), &stat) != 0 || zip_source_open(out.get()) != 0) throw failed();
-    std::string whole(static_cast<std::size_t>(stat.size), '\0');
-    std::size_t at = 0;
-    while (at < whole.size()) {
-        const zip_int64_t n = zip_source_read(out.get(), whole.data() + at, whole.size() - at);
-        if (n <= 0) break;
-        at += static_cast<std::size_t>(n);
-    }
-    zip_source_close(out.get());
-    if (at != whole.size()) throw failed();
-    return whole;
+    end += "PK\5\6";
+    add32(end, 0);
+    add16(end, count_);
+    add16(end, count_);
+    add32(end, size);
+    add32(end, place);
+    add16(end, 0);
+    put(end);
+}
+
+std::string make_zip(const std::vector<ZipFile>& files) {
+    std::string out;
+    ZipWriter zip([&](std::string_view bytes) { out += bytes; });
+    for (const ZipFile& f : files) zip.add(f.name, f.data);
+    zip.finish();
+    return out;
 }
 
 }  // namespace dorli

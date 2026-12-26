@@ -18,6 +18,7 @@ namespace dorli {
 
 // Why a file cannot be read, in the language of the interface.
 std::string reason_text(const std::string& text);
+std::string size_text(std::int64_t bytes);      // "12.3 MB"
 
 class Originals;
 
@@ -119,6 +120,7 @@ private:
     std::function<bool(std::size_t, std::size_t)> watch(const std::string& title, const std::string& question);
     // The same with the name of what is being done.
     std::function<bool(const std::string&, std::size_t, std::size_t)> steps(const std::string& title, const std::string& question);
+    void show_without_file(const std::vector<std::string>& titles);
     void show_unread(const std::vector<std::string>& names);
     void cmd_backup();
     void cmd_import();

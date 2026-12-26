@@ -43,7 +43,7 @@ Start `dorli` with a folder of real books.
 - [ ] Write a long comment and close the window of the terminal with the mouse, without saving. The next start offers the text.
 - [ ] The same, but end the program with the task manager or `kill -9`. At most the last second is missing.
 - [ ] The same through `ssh`: break the connection.
-- [ ] Library, Back up the cards; then Bring cards in with an empty `DORLI_DATA`. Notes and places are there.
+- [ ] Library, Back up the library, with the books; then Bring cards in with an empty `DORLI_DATA`. Notes, places and books are there.
 - [ ] Take over a copy of your library of Dornix Library, and open some books with notes in both programs: the same words are
       highlighted.
 

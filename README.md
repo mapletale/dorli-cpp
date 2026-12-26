@@ -57,13 +57,16 @@ dorli --find "author:tolstoy year:1860..1870"
 
 ```sh
 dorli --backup cards.zip                                    # all the cards in one file
+dorli --backup-all library.zip                              # the same with the books themselves
 dorli --import ~/.local/share/dorlib                        # adds the cards of Dornix Library, or of a backup
 dorli --restore cards.zip                                   # puts the backup in the place of the library
 ```
 
-The same is in the menu Library. A backup has the cards with notes, tags and places in the books, but not the files of
-the books. Both programs read the backups of each other; what is only in the backup of Dornix Library, such as books and
-dictionaries, is left in it. The library that cards are taken from is only read.
+The same is in the menu Library. A backup has the cards with notes, tags and places in the books, and, if you want, the
+books. Every file of a backup is read again and checked before the backup is called ready. Books of a backup that are not
+on this computer go to the book folder; those that are here are not written again. Both programs read the backups of each
+other; what is only in the backup of Dornix Library, such as dictionaries, is left in it. The library that cards are taken
+from is only read.
 
 An import keeps what is here: other cards fill the empty fields, and notes and tags of both sides stay. It can be
 repeated at any time, and then takes only what is new. A restore makes the library the same as the backup. Before both, the

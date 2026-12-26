@@ -16,14 +16,6 @@ namespace dorli {
 
 namespace {
 
-std::string size_text(std::int64_t bytes) {
-    const bool large = bytes >= std::int64_t{1} << 30;
-    const double n = static_cast<double>(bytes) / static_cast<double>(std::int64_t{1} << (large ? 30 : 20));
-    char out[32];
-    std::snprintf(out, sizeof out, "%.1f ", std::max(0.1, n));
-    return out + (large ? tr("GB") : tr("MB"));
-}
-
 // Does the file hold nothing but one book?
 bool is_one_book(const Path& path) {
     if (is_dlbook(utf8_of(path))) return true;
@@ -42,6 +34,14 @@ std::string in_lines(const std::vector<std::string>& paths, int room) {
 }
 
 }  // namespace
+
+std::string size_text(std::int64_t bytes) {
+    const bool large = bytes >= std::int64_t{1} << 30;
+    const double n = static_cast<double>(bytes) / static_cast<double>(std::int64_t{1} << (large ? 30 : 20));
+    char out[32];
+    std::snprintf(out, sizeof out, "%.1f ", std::max(0.1, n));
+    return out + (large ? tr("GB") : tr("MB"));
+}
 
 // The one that is chosen, or the usual one.
 std::string App::now_book_folder() const {

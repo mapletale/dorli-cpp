@@ -414,7 +414,7 @@ class Test:
         from dorlib import scan
         try:
             return self.theirs.library.sha256(scan.read_member(place["path"], place["member"])[1])
-        except (KeyError, zipfile.BadZipFile):
+        except (OSError, KeyError, zipfile.BadZipFile):
             return None
 
     def copy(self):
@@ -466,6 +466,39 @@ class Test:
                         readable += 1
         self.same("books with a copy", len(copier.copied), readable)
 
+    def back_up_books(self):
+        """Each program takes the books out of the backup of the other one."""
+        from dorlib import backup, config
+        files = [os.path.join(self.root, n) for n in ("their books.zip", "our books.zip")]
+
+        def there(data):
+            return sorted(f["sha256"] for card in self.cards(data, "books").values() for f in card["files"]
+                          if any(self.sha(x) == f["sha256"] for x in f["locations"]))
+        for _step in backup.Backup(self.theirs.lib, dict(config.DEFAULTS), files[0]).run():
+            pass
+        self.ours("backup", path=files[1], files=True)
+        expected = [there(d) for d in self.data]
+        with zipfile.ZipFile(files[1]) as z:
+            self.same("a bad member", None, z.testzip())
+        for name in ("books", "their copies", "our copies"):
+            os.rename(os.path.join(self.root, name), os.path.join(self.root, "gone " + name))
+        for how in ("import", "replace"):
+            data = os.path.join(self.root, "books by " + how)
+            ours = Program(self.dump, data)
+            ours(how, path=files[0], books=os.path.join(self.root, "folder by " + how))
+            ours.close()
+            self.same("books by " + how, expected[0], there(data))
+        lib = self.theirs.library.Library(os.path.join(self.root, "restored books"))
+        lib.set_option(book_folder=os.path.join(self.root, "their folder"))
+        archive = backup.Archive(files[1])
+        restore = backup.Restore(lib, archive, dict(config.DEFAULTS))
+        for _step in restore.run():
+            pass
+        restore.finish()
+        archive.close()
+        lib.close()
+        self.same("Dornix Library restores the books", expected[1], there(os.path.join(self.root, "restored books")))
+
     def run(self, steps):
         for _i in range(steps):
             self.change_files()
@@ -489,6 +522,7 @@ class Test:
         self.back_up()
         books = len(self.cards(self.data[1], "books"))
         self.copy()
+        self.back_up_books()
         self.close()
         return books
 

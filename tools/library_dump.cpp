@@ -77,11 +77,12 @@ Json answer(Library& library, const Json& command) {
         found.remove();
         return {found.deleted, found.failed};
     }
-    if (what == "backup") return back_up(library, path_of(command["path"].get<std::string>()))->books;
+    if (what == "backup") return back_up(library, path_of(command["path"].get<std::string>()), {}, command.value("files", false))->books;
     if (what == "import" || what == "replace") {
         OtherLibrary other(path_of(command["path"].get<std::string>()), library);
-        if (what == "replace") return utf8_of(*restore_cards(library, other));
-        const ImportResult r = import_cards(library, other);
+        const Path books = path_of(command.value("books", ""));
+        if (what == "replace") return restore_cards(library, other, {}, books)->files;
+        const ImportResult r = import_cards(library, other, {}, books);
         return {r.fresh, r.changed, r.same, r.removed, r.unread.size()};
     }
     if (what == "find") {

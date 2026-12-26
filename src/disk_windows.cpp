@@ -57,10 +57,7 @@ private:
     HANDLE handle_ = INVALID_HANDLE_VALUE;
 };
 
-}  // namespace
-
-void Disk::write(const Path& path, std::string_view data, bool durable) {
-    const File file(path, GENERIC_WRITE, 0, CREATE_ALWAYS);
+void put(const File& file, const Path& path, std::string_view data, bool durable) {
     while (!data.empty()) {
         DWORD n = 0;
         const DWORD part = static_cast<DWORD>(std::min<std::size_t>(data.size(), 1 << 20));
@@ -68,6 +65,19 @@ void Disk::write(const Path& path, std::string_view data, bool durable) {
         data.remove_prefix(n);
     }
     if (durable && !FlushFileBuffers(file.handle())) fail(path, GetLastError());
+}
+
+}  // namespace
+
+void Disk::write(const Path& path, std::string_view data, bool durable) {
+    put(File(path, GENERIC_WRITE, 0, CREATE_ALWAYS), path, data, durable);
+}
+
+void Disk::append(const Path& path, std::string_view data, bool durable) {
+    // FlushFileBuffers() needs more than the right to append
+    const File file(path, GENERIC_WRITE, 0, OPEN_ALWAYS);
+    if (!SetFilePointerEx(file.handle(), {}, nullptr, FILE_END)) fail(path, GetLastError());
+    put(file, path, data, durable);
 }
 
 void Disk::replace(const Path& from, const Path& to) {

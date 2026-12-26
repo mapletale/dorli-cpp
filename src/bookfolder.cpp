@@ -4,7 +4,6 @@
 #include <cerrno>
 #include <optional>
 #include <set>
-#include <unordered_map>
 
 #include "archive.h"
 #include "backup.h"
@@ -52,102 +51,7 @@ bool is_inside(const Path& path, const Path& folder) {
     return std::mismatch(root.begin(), root.end(), file.begin(), file.end()).first == root.end() && file != root;
 }
 
-// Reads books one after another; an archive with many of them is opened only once.
-class Source {
-public:
-    std::optional<BookFile> read(const Location& place, const std::string& sha) {
-        std::optional<BookFile> out;
-        try {
-            out = place.member.empty() ? read_book(path_of(place.path)) : read_member(place);
-        } catch (const BookError&) {
-        } catch (const ZipError&) {
-        } catch (const DiskError&) {
-        }
-        if (out && sha256(out->data) != sha) out.reset();
-        return out;
-    }
-
-private:
-    std::optional<BookFile> read_member(const Location& place) {
-        if (!zip_ || path_ != place.path) {
-            zip_.reset();
-            members_.clear();
-            path_ = place.path;
-            const Path file = path_of(path_);
-            zip_.emplace(Zip::OnDisk{file});
-            for (Zip::Item& i : zip_->items()) {
-                const std::string member = i.member;
-                members_.insert_or_assign(member, std::move(i));
-            }
-        }
-        const auto item = members_.find(place.member);
-        if (item == members_.end()) return std::nullopt;
-        return BookFile{item->second.name, zip_->read_item(item->second)};
-    }
-
-    std::string path_;
-    std::optional<Zip> zip_;
-    std::unordered_map<std::string, Zip::Item> members_;
-};
-
-struct Found {
-    BookFile book;
-    std::string facts;          // of the file beside it
-};
-
-// A book from any of its places.
-std::optional<Found> read_source(Source& source, const Json& file) {
-    for (const Json& x : file["locations"]) {
-        const Location place = location_of(x);
-        auto book = source.read(place, file["sha256"]);
-        if (!book) continue;
-        Found out{std::move(*book), ""};
-        if (place.member.empty()) {
-            if (const Path more = sidecar_path(path_of(place.path)); !more.empty()) {
-                try {
-                    if (file_stamp(more).size <= 1 << 22) out.facts = read_file(more);
-                } catch (const DiskError&) {        // the book itself has been read
-                }
-            }
-        }
-        return out;
-    }
-    return std::nullopt;
-}
-
-// Writes the book without replacing anything. The file keeps its own name: for a text without a title inside, the name
-// is where the facts come from.
-Path store(Disk& disk, const Path& root, const Json& card, const Found& found, const std::string& sha) {
-    const std::string whole = sort_name(card), author = safe_name(whole.substr(0, whole.find(", ")), 60);
-    const std::string name = found.book.name.substr(found.book.name.find_last_of("/\\") + 1);
-    const std::size_t dot = name.rfind('.') == 0 ? name.npos : name.rfind('.');
-    std::string stem = safe_name(name.substr(0, dot)), end = dot == name.npos ? "" : safe_name(name.substr(dot + 1), 10);
-    if (stem.empty()) stem = "book";
-    if (!end.empty()) end.insert(0, ".");
-    const Path folder = root / path_of(author.empty() ? "Unknown" : author);
-    Path path, facts;
-    for (int n = 1;; ++n) {
-        const std::string numbered = n == 1 ? stem : stem + " (" + std::to_string(n) + ")";
-        path = folder / path_of(numbered + end);
-        facts = folder / path_of(numbered + ".opf");
-        if (is_file(path) && has_contents(path, sha)) return path;
-        if (!is_taken(path) && !is_taken(facts)) break;
-    }
-    write_atomic(disk, path, found.book.data);
-    if (!has_contents(path, sha)) {
-        disk.remove(path);
-        throw DiskError(std::make_error_code(std::errc::io_error), path);
-    }
-    if (!found.facts.empty()) write_atomic(disk, facts, found.facts);
-    return path;
-}
-
-Json own_location(const Path& path) {
-    const FileStamp stamp = file_stamp(path);
-    return to_json(Location{utf8_of(path), "", stamp.size, stamp.time});
-}
-
-bool copy_one(Library& library, Source& source, const std::string& id, const Json& card, Failures& failed) {
+bool copy_one(Library& library, BookSource& source, const std::string& id, const Json& card, Failures& failed) {
     std::map<std::string, Path> made;
     for (const Json& f : card["files"]) {
         const auto& places = f["locations"];
@@ -157,12 +61,12 @@ bool copy_one(Library& library, Source& source, const std::string& id, const Jso
             })) {
             continue;
         }
-        const auto found = read_source(source, f);
+        const auto found = source.find(f);
         if (!found) {
             if (!places.empty()) failed.emplace_back(places[0]["path"], gone);
             continue;
         }
-        made[f["sha256"]] = store(library.disk(), path_of(library.book_folder()), card, *found, f["sha256"]);
+        made[f["sha256"]] = store_book(library.disk(), path_of(library.book_folder()), card, *found, f["sha256"]).path;
     }
     if (made.empty()) return false;
     std::vector<std::pair<std::string, Json>> old;         // copies of the version that the user has replaced
@@ -252,6 +156,89 @@ bool in_calibre(const Path& file) {
     }
 }
 
+// ---------------------------------------------------------------- one book
+std::optional<BookFile> BookSource::read(const Location& place, const std::string& sha) {
+    std::optional<BookFile> out;
+    try {
+        out = place.member.empty() ? read_book(path_of(place.path)) : read_member(place);
+    } catch (const BookError&) {
+    } catch (const ZipError&) {
+    } catch (const DiskError&) {
+    }
+    if (out && sha256(out->data) != sha) out.reset();
+    return out;
+}
+
+std::optional<BookFile> BookSource::read_member(const Location& place) {
+    if (!zip_ || path_ != place.path) {
+        zip_.reset();
+        members_.clear();
+        path_ = place.path;
+        const Path file = path_of(path_);
+        zip_.emplace(Zip::OnDisk{file});
+        for (Zip::Item& i : zip_->items()) {
+            const std::string member = i.member;
+            members_.insert_or_assign(member, std::move(i));
+        }
+    }
+    const auto item = members_.find(place.member);
+    if (item == members_.end()) return std::nullopt;
+    return BookFile{item->second.name, zip_->read_item(item->second)};
+}
+
+std::optional<FoundBook> BookSource::find(const Json& file) {
+    for (const Json& x : file["locations"]) {
+        const Location place = location_of(x);
+        auto book = read(place, file["sha256"]);
+        if (!book) continue;
+        FoundBook out{std::move(*book), ""};
+        if (place.member.empty()) {
+            if (const Path more = sidecar_path(path_of(place.path)); !more.empty()) {
+                try {
+                    if (file_stamp(more).size <= 1 << 22) out.facts = read_file(more);
+                } catch (const DiskError&) {        // the book itself has been read
+                }
+            }
+        }
+        return out;
+    }
+    return std::nullopt;
+}
+
+CopyName copy_name(const Json& card, const std::string& file) {
+    const std::string whole = sort_name(card), author = safe_name(whole.substr(0, whole.find(", ")), 60);
+    const std::string name = file.substr(file.find_last_of("/\\") + 1);
+    const std::size_t dot = name.rfind('.') == 0 ? name.npos : name.rfind('.');
+    CopyName out{author.empty() ? "Unknown" : author, safe_name(name.substr(0, dot)), dot == name.npos ? "" : safe_name(name.substr(dot + 1), 10)};
+    if (out.stem.empty()) out.stem = "book";
+    if (!out.end.empty()) out.end.insert(0, ".");
+    return out;
+}
+
+StoredBook store_book(Disk& disk, const Path& root, const Json& card, const FoundBook& found, const std::string& sha) {
+    const CopyName name = copy_name(card, found.book.name);
+    const Path folder = root / path_of(name.folder);
+    Path path, facts;
+    for (int n = 1;; ++n) {
+        path = folder / path_of(name.numbered(n) + name.end);
+        facts = folder / path_of(name.numbered(n) + ".opf");
+        if (is_file(path) && has_contents(path, sha)) return {path, false};
+        if (!is_taken(path) && !is_taken(facts)) break;
+    }
+    write_atomic(disk, path, found.book.data);
+    if (!has_contents(path, sha)) {
+        disk.remove(path);
+        throw DiskError(std::make_error_code(std::errc::io_error), path);
+    }
+    if (!found.facts.empty()) write_atomic(disk, facts, found.facts);
+    return {path, true};
+}
+
+Json own_location(const Path& path) {
+    const FileStamp stamp = file_stamp(path);
+    return to_json(Location{utf8_of(path), "", stamp.size, stamp.time});
+}
+
 std::vector<std::string> without_copy(Library& library) {
     std::map<std::string, std::map<std::string, std::pair<bool, bool>>> books;      // id -> sha -> is it there, is there a copy
     {
@@ -283,7 +270,7 @@ std::vector<std::string> without_copy(Library& library, const std::vector<std::s
 
 CopyResult copy_books(Library& library, const std::vector<std::string>& ids, const Steps& steps) {
     CopyResult result;
-    Source source;
+    BookSource source;
     const auto total = static_cast<std::size_t>(library.total_size(ids));
     std::size_t done = 0;
     int in_a_row = 0;
@@ -420,7 +407,7 @@ std::string Originals::remove_one(const std::string& path) {
     const auto books = books_of(path);
     std::set<std::string> ids;
     {
-        Source source;                      // closed before the file is deleted
+        BookSource source;                      // closed before the file is deleted
         for (const auto& [member, id] : books) {
             const Location here{path, member};
             const auto card = library_.get(id);

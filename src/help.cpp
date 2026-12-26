@@ -79,12 +79,13 @@ Library, Book folder     copy the books added before, choose another
 Book, Delete the file    the files of one book, the copy too, for good
 
 ## Backup, and cards from another library
-Library, Back up the cards   one ZIP file with all the cards: notes,
-                 tags, places in books. The books are not in it.
+Library, Back up the library   one ZIP file with all the cards: notes,
+                 tags, places in books; with the books or without them
 Library, Bring cards in      from a backup, or from Dornix Library
 Add - what you have here stays, the other cards fill the gaps, notes
 and tags of both sides are kept. It can be repeated at any time.
 Replace - the library becomes the same as the backup.
+Books of the backup that are not on this computer go to the book folder.
 Before both, the present library is saved to its folder "backups".
 
 ## Program
@@ -165,12 +166,13 @@ Ctrl+V           вставить из буфера обмена
 Книга, Удалить файл      файлы одной книги, и копию тоже, насовсем
 
 ## Резервная копия и карточки из другой библиотеки
-Библиотека, Резервная копия карточек   один файл ZIP: все карточки
-                 с заметками, тегами и местом в книгах, но без книг
+Библиотека, Резервная копия библиотеки   один файл ZIP: все карточки
+                 с заметками, тегами и местом; с книгами или без них
 Библиотека, Перенести карточки сюда   из копии или из Dornix Library
 Добавить - всё, что есть здесь, останется, другие карточки заполнят
 пробелы, заметки и теги сохранятся с обеих сторон. Можно повторять.
 Заменить - библиотека станет такой, как в копии.
+Книги из копии, которых нет на этом компьютере, попадут в папку книг.
 Перед этим нынешняя библиотека сохраняется в свою папку «backups».
 
 ## Программа
@@ -252,12 +254,13 @@ Bibliothèque, Dossier des livres   copier les livres déjà ajoutés,
 Livre, Supprimer le fichier   les fichiers d'un livre et sa copie
 
 ## Sauvegarde et fiches d'une autre bibliothèque
-Bibliothèque, Sauvegarder les fiches   un seul fichier ZIP : toutes les
-                 fiches, notes, étiquettes, positions, sans les livres
+Bibliothèque, Sauvegarder la bibliothèque   un seul fichier ZIP : les
+                 fiches, notes, positions ; avec ou sans les livres
 Bibliothèque, Importer des fiches   d'une copie ou de Dornix Library
 Ajouter : ce que vous avez ici reste, les autres fiches comblent les
 vides, les notes des deux côtés sont gardées. On peut recommencer.
 Remplacer : la bibliothèque devient celle de la sauvegarde.
+Les livres absents de cet ordinateur vont dans le dossier des livres.
 Avant cela, la bibliothèque actuelle va dans son dossier « backups ».
 
 ## Programme

@@ -50,7 +50,7 @@ const std::vector<App::Menu>& App::menus() {
           {to_translate("&Removed books..."), "removed"},
           {to_translate("&Unsaved texts..."), "drafts"},
           {nullptr, nullptr},
-          {to_translate("&Back up the cards..."), "backup"},
+          {to_translate("&Back up the library..."), "backup"},
           {to_translate("Bring &cards in..."), "import"},
           {nullptr, nullptr},
           {to_translate("E&xit"), "quit"}}},

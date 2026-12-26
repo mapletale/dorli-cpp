@@ -6,11 +6,15 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "archive.h"
 #include "library.h"
+#include "scan.h"
 
 namespace dorli {
 
@@ -22,6 +26,40 @@ Path dornix_books();
 std::string safe_name(std::string_view name, std::size_t limit = 100);
 // Is the file inside a calibre library?
 bool in_calibre(const Path& file);
+
+struct FoundBook {
+    BookFile book;
+    std::string facts;          // of the file beside it
+};
+// Reads books one after another; an archive with many of them is opened only once and stays open.
+class BookSource {
+public:
+    // Nothing if the file is not there or has other contents.
+    std::optional<BookFile> read(const Location& place, const std::string& sha);
+    // From any place of this file of a card.
+    std::optional<FoundBook> find(const Json& file);
+
+private:
+    std::optional<BookFile> read_member(const Location& place);
+
+    std::string path_;
+    std::optional<Zip> zip_;
+    std::unordered_map<std::string, Zip::Item> members_;
+};
+
+// The file keeps its own name: for a text without a title inside, the name is where the facts come from.
+struct CopyName {
+    std::string folder, stem, end;          // end: with the dot
+    std::string numbered(int n) const { return n == 1 ? stem : stem + " (" + std::to_string(n) + ")"; }
+};
+CopyName copy_name(const Json& card, const std::string& file);
+struct StoredBook {
+    Path path;
+    bool fresh;                 // false: the same file was there already
+};
+// Writes the book into the folder without replacing anything, and reads it back. Throws DiskError.
+StoredBook store_book(Disk& disk, const Path& root, const Json& card, const FoundBook& found, const std::string& sha);
+Json own_location(const Path& path);
 
 // The books that have a file, but none in the book folder; of these, or of the whole library.
 std::vector<std::string> without_copy(Library& library);

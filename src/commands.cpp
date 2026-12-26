@@ -102,23 +102,41 @@ int find_command(const std::string& query) {
     return 0;
 }
 
-int backup_command(const std::string& file) {
+int backup_command(const std::string& file, bool with_books) {
     Disk disk;
     Library library(disk, data_dir());
-    const auto result = back_up(library, full_path(path_of(file)));
+    const auto result = back_up(library, full_path(path_of(file)), {}, with_books);
     for (const std::string& name : result->unread) std::cerr << shown_path(name) << ": the card cannot be read\n";
+    for (const std::string& title : result->missing) std::cerr << title << ": the file of the book is missing\n";
+    if (with_books) std::cout << "Files of books: " << result->files << "\n";
     std::cout << "Books: " << result->books << ", written and checked: " << shown_path(file) << "\n";
     return result->unread.empty() ? 0 : 1;
 }
+
+namespace {
+
+// The book folder for the files of an archive that has them.
+Path folder_for(const Library& library, const OtherLibrary& other) {
+    if (!other.with_files()) return {};
+    return library.book_folder().empty() ? default_book_folder() : path_of(library.book_folder());
+}
+
+void report_files(std::size_t files, const std::vector<std::string>& missing, const Library& library) {
+    for (const std::string& title : missing) std::cerr << title << ": the file of the book is not here and not in the backup\n";
+    if (files > 0) std::cout << "Files of books: " << files << ", in " << shown_path(library.book_folder()) << "\n";
+}
+
+}  // namespace
 
 int import_command(const std::string& path) {
     Disk disk;
     Library library(disk, data_dir());
     OtherLibrary other(path_of(path), library);
-    const ImportResult result = import_cards(library, other);
+    const ImportResult result = import_cards(library, other, {}, folder_for(library, other));
     for (const std::string& id : result.unread) std::cerr << id << ".json: the card is damaged\n";
     std::cout << "New: " << result.fresh << ", joined with the cards here: " << result.changed << ", the same: " << result.same
               << ", removed here before: " << result.removed << ", damaged: " << result.unread.size() << "\n";
+    report_files(result.files, result.missing, library);
     if (!result.saved.empty()) std::cout << "The library as it was: " << shown_path(utf8_of(result.saved)) << "\n";
     return result.unread.empty() ? 0 : 1;
 }
@@ -127,9 +145,10 @@ int restore_command(const std::string& path) {
     Disk disk;
     Library library(disk, data_dir());
     OtherLibrary other(path_of(path), library);
-    const Path saved = *restore_cards(library, other);
+    const RestoreResult result = *restore_cards(library, other, {}, folder_for(library, other));
     std::cout << "Books: " << library.rows().size() << "\n";
-    if (!saved.empty()) std::cout << "The library as it was: " << shown_path(utf8_of(saved)) << "\n";
+    report_files(result.files, result.missing, library);
+    if (!result.saved.empty()) std::cout << "The library as it was: " << shown_path(utf8_of(result.saved)) << "\n";
     return 0;
 }
 

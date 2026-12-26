@@ -23,6 +23,10 @@ public:
         step(p, true, [&] { Disk::write(p, data.substr(0, data.size() / 2), false); });
         Disk::write(p, data, durable);
     }
+    void append(const Path& p, std::string_view data, bool durable) override {
+        step(p, true, [&] { Disk::append(p, data.substr(0, data.size() / 2), false); });
+        Disk::append(p, data, durable);
+    }
     void replace(const Path& a, const Path& b) override {
         step(b);
         Disk::replace(a, b);

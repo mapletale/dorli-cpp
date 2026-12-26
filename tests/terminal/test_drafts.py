@@ -23,23 +23,13 @@ def drafts(tmp_path):
     return [json.loads(f.read_text(encoding="utf-8"))["text"] for f in (tmp_path / "данные" / "drafts").glob("*.json")]
 
 
-def kill(t):
-    if WINDOWS:
-        t.process.terminate(force=True)
-    else:
-        t.signal("SIGKILL")
-    end = time.time() + 5
-    while t.alive() and time.time() < end:
-        time.sleep(0.02)
-
-
 def test_killed_while_typing(open_window, tmp_path):
     t = open_window()
     t.wait_for("Last: none")
     t.send("Очень важный комментарий")
     t.wait_for("комментарий")
-    time.sleep(1.6)
-    kill(t)
+    t.wait_draft(tmp_path / "данные")
+    t.kill()
     t = open_window()
     t.wait_for(OFFER)
     t.wait_for("Очень важный комментарий")
@@ -82,19 +72,27 @@ def test_a_draft_can_be_left_or_deleted(open_window, tmp_path):
 
 @pytest.mark.parametrize("seed", range(6))
 def test_killed_at_any_moment(open_window, tmp_path, seed):
-    """However the program ends, no more than the last second or so of the typing is lost."""
-    pause = random.Random(seed)
+    """However the program ends, a whole draft is left, and only the last typing can be missing from it.
+
+    A draft is due a second after the change, which the unit tests check with a clock of their own. Here the disk of a busy
+    computer can take seconds more to write it.
+    """
+    pause = random.Random(seed).random() * 5
     t = open_window()
     t.wait_for("Last: none")
     typed = []
-    end = time.time() + 1.5 + pause.random() * 1.5
-    while time.time() < end:
+    start = time.time()
+    first = None                    # when there was a draft
+    while first is None or time.time() < first + pause:
         typed.append((time.time(), "%d ёж " % len(typed)))
         t.send(typed[-1][1])
         time.sleep(0.02)
+        if first is None and any((tmp_path / "данные" / "drafts").glob("*.json")):
+            first = time.time()
+        assert first or time.time() < start + 10, "there is no draft"
     killed = time.time()
-    kill(t)
+    t.kill()
     whole = "".join(text for _when, text in typed)
-    old = "".join(text for when, text in typed if when < killed - 1.4)
+    old = "".join(text for when, text in typed if when < killed - 4)
     found = drafts(tmp_path)
-    assert len(found) == 1 and whole.startswith(found[0]) and len(found[0]) >= len(old)
+    assert len(found) == 1 and found[0] and whole.startswith(found[0]) and len(found[0]) >= len(old)

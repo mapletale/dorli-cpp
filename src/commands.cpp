@@ -48,7 +48,7 @@ int open_windows(const std::vector<std::string>& paths) {
             if (total > 500) std::cerr << "\r" << filled(tr("Building the list of books: %d of %d"), {done, total}) << std::flush;
         });
     } catch (const LibraryError& e) {
-        std::cerr << "dorli-cpp: " << tr(e.what()) << "\n";
+        std::cerr << "dorli: " << tr(e.what()) << "\n";
         return 1;
     }
     Terminal terminal;
@@ -69,7 +69,7 @@ int scan_command(const std::vector<std::string>& folders) {
     }
     for (const std::string& folder : folders) library.set_folder({folder, true});
     if (library.folders().empty()) {
-        std::cerr << "The library has no folders yet. Give one: dorli-cpp --scan FOLDER\n";
+        std::cerr << "The library has no folders yet. Give one: dorli --scan FOLDER\n";
         return 1;
     }
     Scanner scanner(library);

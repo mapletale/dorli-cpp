@@ -1,7 +1,7 @@
 #!/bin/sh
 # Does the released program work on a system where nothing was installed for it?
 #
-#     sh tests/clean/check.sh PATH/TO/dorli-cpp
+#     sh tests/clean/check.sh PATH/TO/dorli
 set -eu
 
 dorli=$1

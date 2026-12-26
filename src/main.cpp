@@ -13,8 +13,8 @@
 namespace {
 
 constexpr const char* usage =
-    "Usage: dorli-cpp [FOLDER or FILE...]\n"
-    "       dorli-cpp OPTION\n"
+    "Usage: dorli [FOLDER or FILE...]\n"
+    "       dorli OPTION\n"
     "\n"
     "Opens the library. Folders are scanned for books, files are added.\n"
     "\n"
@@ -53,7 +53,7 @@ int guarded(const std::vector<std::string>& args) {
     try {
         return run(args);
     } catch (const std::exception& e) {
-        std::cerr << "dorli-cpp: " << e.what() << "\n";
+        std::cerr << "dorli: " << e.what() << "\n";
         return 1;
     }
 }

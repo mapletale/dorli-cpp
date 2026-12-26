@@ -62,10 +62,18 @@ jobs:
           cmake --build build --config Release --parallel
       - name: Archive
         run: |
-          program=build/dorli-cpp
-          if [ "$RUNNER_OS" = Windows ]; then program=build/Release/dorli-cpp.exe; fi
+          program=build/dorli
+          if [ "$RUNNER_OS" = Windows ]; then program=build/Release/dorli.exe; fi
           python tools/package.py --program $program --libraries build/vcpkg_installed/${{ matrix.triplet }} \
             --system ${{ matrix.system }} --out dist
+      # Here and not on a computer of its own: they are few, and a release waited for one. The check looks at the
+      # libraries that the program needs.
+      - name: Start the program on Apple silicon
+        if: matrix.system == 'macos-arm64'
+        run: |
+          mkdir program
+          tar -xzf dist/*.tar.gz -C program
+          sh tests/clean/check.sh "$(echo "$PWD"/program/*/dorli)"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.system }}
@@ -85,7 +93,6 @@ jobs:
           - { name: Debian 12, system: linux-x64, os: ubuntu-latest, image: "debian:12-slim" }
           - { name: Fedora, system: linux-x64, os: ubuntu-latest, image: "fedora:latest" }
           - { name: Ubuntu 22.04 on ARM, system: linux-arm64, os: ubuntu-22.04-arm, image: "ubuntu:22.04" }
-          - { name: macOS on Apple silicon, system: macos-arm64, os: macos-latest }
           - { name: macOS on Intel, system: macos-x64, os: macos-15-intel }
           - { name: Windows, system: windows-x64, os: windows-2022 }
     steps:
@@ -104,11 +111,11 @@ jobs:
           folder=$(echo program/*)
           ls -R "$folder"
           if [ -n "${{ matrix.image }}" ]; then
-            docker run --rm -v "$PWD:/work:ro" -w /work ${{ matrix.image }} sh tests/clean/check.sh "/work/$folder/dorli-cpp"
+            docker run --rm -v "$PWD:/work:ro" -w /work ${{ matrix.image }} sh tests/clean/check.sh "/work/$folder/dorli"
           elif [ "$RUNNER_OS" = Windows ]; then
-            sh tests/clean/check.sh "$PWD/$folder/dorli-cpp.exe"
+            sh tests/clean/check.sh "$PWD/$folder/dorli.exe"
           else
-            sh tests/clean/check.sh "$PWD/$folder/dorli-cpp"
+            sh tests/clean/check.sh "$PWD/$folder/dorli"
           fi
 
   release:

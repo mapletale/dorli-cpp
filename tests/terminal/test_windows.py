@@ -277,4 +277,4 @@ def test_library_folder_cannot_be_made(window, tmp_path):
     while t.alive() and time.time() < end:
         time.sleep(0.02)
     assert not t.alive()
-    assert "dorli-cpp:" in t.text()
+    assert "dorli:" in t.text()

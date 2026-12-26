@@ -150,8 +150,9 @@ cmake --build build-fuzz
 python tests/fuzz/seeds.py seeds && mkdir -p found && build-fuzz/fuzz_books -max_total_time=300 found seeds
 ```
 
-A release is made by a tag: `git tag v0.1.0 && git push origin v0.1.0`, with the version of `CMakeLists.txt`. The archives
-are built, started on systems where nothing is installed for them, and put into a draft of a release. What only a person can
+A release is made by a tag with the version of `CMakeLists.txt`, such as `v0.1.0`, and its text is in `docs/releases`. The
+archives are built, started on systems where nothing is installed for them, and put into the release of the tag, or into a
+draft if there is none. What only a person can
 see is in [docs/manual-checks.md](docs/manual-checks.md).
 
 ## License

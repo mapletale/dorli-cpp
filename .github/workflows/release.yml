@@ -1,5 +1,6 @@
 # Builds the archives with the program and starts it on systems where nothing was installed for it. For a tag like
-# v0.1.0 it also makes a draft of a release, which is then published by hand.
+# v0.1.0 the archives go to the release of the tag. If there is none, a draft is made, which is then published by hand.
+# The text of the release is in docs/releases.
 name: release
 
 on:
@@ -111,21 +112,25 @@ jobs:
           fi
 
   release:
-    name: Draft of the release
+    name: Files of the release
     needs: check
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
       - run: |
+          notes=docs/releases/$GITHUB_REF_NAME.md
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "dorli-cpp ${GITHUB_REF_NAME#v}" --notes-file "$notes"
+          fi
           cd dist
           sha256sum dorli-cpp-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "dorli-cpp ${GITHUB_REF_NAME#v}" \
-            --generate-notes dorli-cpp-* SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" --clobber dorli-cpp-* SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}

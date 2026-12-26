@@ -1,6 +1,6 @@
 """Puts the program with the licenses of its libraries into an archive.
 
-    python tools/package.py --program build/dorli-cpp --libraries build/vcpkg_installed/x64-linux --system linux-x64 --out dist
+    python tools/package.py --program build/dorli --libraries build/vcpkg_installed/x64-linux --system linux-x64 --out dist
 """
 
 import argparse
@@ -51,7 +51,7 @@ def main():
                 info = t.gettarinfo(f, f.relative_to(args.out).as_posix())
                 info.uid = info.gid = 0
                 info.uname = info.gname = "root"
-                info.mode = 0o755 if f.name == "dorli-cpp" else 0o644
+                info.mode = 0o755 if f.name == "dorli" else 0o644
                 with open(f, "rb") as data:
                     t.addfile(info, data)
     shutil.rmtree(folder)

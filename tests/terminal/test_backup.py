@@ -71,7 +71,7 @@ def test_the_command_line(dorli, books, tmp_path):
     assert written(tmp_path / "new") == written(tmp_path / "данные")
     assert "no library in this folder" in dorli("--import", books, status=1)
     assert "not a backup" in dorli("--import", books / "two.zip", status=1)
-    assert "dorli-cpp: " in dorli("--import", tmp_path / "нет", status=1)
+    assert "dorli: " in dorli("--import", tmp_path / "нет", status=1)
     assert len(written(tmp_path / "данные")) == 4
 
 

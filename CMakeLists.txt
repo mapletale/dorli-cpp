@@ -5,7 +5,7 @@ if(DORLI_TESTS)
   list(APPEND VCPKG_MANIFEST_FEATURES "tests")
 endif()
 
-project(dorli-cpp VERSION 0.1.0 LANGUAGES C CXX)
+project(dorli-cpp VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -131,12 +131,12 @@ target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}$<
 target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json
                       PRIVATE EXPAT::EXPAT SQLite::SQLite3 ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
 
-add_executable(dorli-cpp src/main.cpp src/commands.cpp src/input_test.cpp)
-target_link_libraries(dorli-cpp PRIVATE dorli_core)
+add_executable(dorli src/main.cpp src/commands.cpp src/input_test.cpp)
+target_link_libraries(dorli PRIVATE dorli_core)
 if(DORLI_RELEASE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  target_link_options(dorli-cpp PRIVATE -static-libstdc++ -static-libgcc)
+  target_link_options(dorli PRIVATE -static-libstdc++ -static-libgcc)
 endif()
-install(TARGETS dorli-cpp RUNTIME)
+install(TARGETS dorli RUNTIME)
 
 if(DORLI_TESTS)
   enable_testing()

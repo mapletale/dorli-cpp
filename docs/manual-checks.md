@@ -5,7 +5,7 @@ in every terminal of the table, with the archive of the release, not with a prog
 
 | System | Terminals |
 | --- | --- |
-| Windows | Windows Terminal, and the old console: `conhost.exe dorli-cpp.exe` |
+| Windows | Windows Terminal, and the old console: `conhost.exe dorli.exe` |
 | macOS | Terminal.app, iTerm2 |
 | Linux | GNOME Terminal or Konsole, the same inside `tmux`, and through `ssh` from another computer |
 
@@ -13,7 +13,7 @@ Use a library of its own, so that nothing happens to yours: set `DORLI_DATA` to 
 
 ## Typing
 
-Start `dorli-cpp --input-test text.txt`.
+Start `dorli --input-test text.txt`.
 
 - [ ] Type `Съешь ещё этих мягких французских булок, да выпей чаю` in the Russian layout, in both cases. Every letter is there.
 - [ ] Type letters of your other layouts, and a letter with a dead key, such as `é`.
@@ -26,7 +26,7 @@ Start `dorli-cpp --input-test text.txt`.
 
 ## The library
 
-Start `dorli-cpp` with a folder of real books.
+Start `dorli` with a folder of real books.
 
 - [ ] The frames have no gaps, the columns are straight, Cyrillic and emoji in titles do not move them.
 - [ ] Every theme can be read (View, Color theme), on a dark and on a light background of the terminal.

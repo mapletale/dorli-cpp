@@ -7,8 +7,8 @@ Books are found in folders, listed, searched, tagged and read, with highlights, 
 offline. The cards of the books have the same format as those of Dornix Library.
 
 ```sh
-dorli-cpp                                                   # the library
-dorli-cpp ~/Books                                           # the same, after a scan of the folder
+dorli                                                       # the library
+dorli ~/Books                                               # the same, after a scan of the folder
 ```
 
 Type to filter the list: words, `"phrases"`, `author:tolstoy`, `year:1860..1870`, `-not`, `OR`, `(brackets)`,
@@ -49,16 +49,16 @@ saved, for example because the disk is full, the window stays open with the text
 The same without the windows:
 
 ```sh
-dorli-cpp --scan ~/Books                                    # finds books in folders and ZIP archives
-dorli-cpp --find "author:tolstoy year:1860..1870"
+dorli --scan ~/Books                                        # finds books in folders and ZIP archives
+dorli --find "author:tolstoy year:1860..1870"
 ```
 
 ## Backup, and moving from Dornix Library
 
 ```sh
-dorli-cpp --backup cards.zip                                # all the cards in one file
-dorli-cpp --import ~/.local/share/dorlib                    # adds the cards of Dornix Library, or of a backup
-dorli-cpp --restore cards.zip                               # puts the backup in the place of the library
+dorli --backup cards.zip                                    # all the cards in one file
+dorli --import ~/.local/share/dorlib                        # adds the cards of Dornix Library, or of a backup
+dorli --restore cards.zip                                   # puts the backup in the place of the library
 ```
 
 The same is in the menu Library. A backup has the cards with notes, tags and places in the books, but not the files of
@@ -77,7 +77,7 @@ by the contents of the file, so files can be moved and renamed. The next scan re
 Typing can be tried in your terminal:
 
 ```sh
-dorli-cpp --input-test text.txt
+dorli --input-test text.txt
 ```
 
 The window shows every key as the program understands it. F2 saves the text into the file, Esc leaves.
@@ -90,11 +90,21 @@ the folder named by `DORLI_DATA`. It is apart from the data of Dornix Library.
 ## Installing
 
 The program is one file. Take the archive for your system from
-[Releases](https://github.com/mapletale/dorli-cpp/releases), unpack it and start `dorli-cpp` in a terminal. It needs
+[Releases](https://github.com/mapletale/dorli-cpp/releases), unpack it and start `dorli` in a terminal. It needs
 Ubuntu 22.04, Debian 12 or another Linux with glibc 2.35, macOS 13, or Windows 10 version 1809; nothing else has to be
 installed.
 
-The program is not signed. macOS may refuse to start it until you run `xattr -d com.apple.quarantine dorli-cpp`, and
+To start it as `dorli` from any folder, put the program where the system looks for commands:
+
+```sh
+sudo mkdir -p /usr/local/bin && sudo install dorli /usr/local/bin     # Linux and macOS
+copy dorli.exe %LOCALAPPDATA%\Microsoft\WindowsApps                   # Windows, cmd
+```
+
+Dornix Library has a command `dorli` too. If both are installed, the one that comes first in `PATH` starts; Dornix
+Library can always be started as `dorlib`.
+
+The program is not signed. macOS may refuse to start it until you run `xattr -d com.apple.quarantine dorli`, and
 Windows may ask whether to run it. `SHA256SUMS` in the release has the checksums of the archives.
 
 ## Building
@@ -124,7 +134,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure                  # parts of the program and its windows
 python -m pytest tests/test_translations.py                 # every text is translated
 pip install -r tests/terminal/requirements.txt
-DORLI=build/dorli-cpp python -m pytest tests/terminal       # the program in a real terminal
+DORLI=build/dorli python -m pytest tests/terminal           # the program in a real terminal
 ```
 
 Python is needed only for the tests. One of the unit tests presses random keys; `DORLI_SEEDS=2000` makes it longer. For the checks of memory add `-DDORLI_SANITIZE=address,undefined`.

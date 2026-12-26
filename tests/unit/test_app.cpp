@@ -70,7 +70,7 @@ TEST_CASE("status, rating and tags of many books") {
 
 TEST_CASE("a PDF is opened in another program") {
     Program p;
-    put(p.books / "Лем - Солярис.pdf", "%PDF-1.4");
+    put(p.books / path_of("Лем - Солярис.pdf"), "%PDF-1.4");
     p.scan();
     p.desktop.has_programs = false;
     p.run("'солярис' Enter");

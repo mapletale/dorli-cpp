@@ -40,7 +40,7 @@ jobs:
           - { system: linux-x64, os: ubuntu-22.04, triplet: x64-linux }
           - { system: linux-arm64, os: ubuntu-22.04-arm, triplet: arm64-linux }
           - { system: macos-arm64, os: macos-latest, triplet: arm64-osx-13, arch: arm64 }
-          - { system: macos-x64, os: macos-latest, triplet: x64-osx-13, arch: x86_64 }
+          - { system: macos-x64, os: macos-15-intel, triplet: x64-osx-13, arch: x86_64 }
           - { system: windows-x64, os: windows-latest, triplet: x64-windows-static }
     steps:
       - uses: actions/checkout@v4

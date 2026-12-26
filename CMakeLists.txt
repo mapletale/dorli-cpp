@@ -86,6 +86,7 @@ add_library(dorli_core STATIC
   src/book_office.cpp
   src/book_text.cpp
   src/backup.cpp
+  src/bookfolder.cpp
   src/bookinfo.cpp
   src/books.cpp
   src/card_window.cpp
@@ -104,6 +105,7 @@ add_library(dorli_core STATIC
   src/input_windows.cpp
   src/json.cpp
   src/keeping.cpp
+  src/keeping_books.cpp
   src/layout.cpp
   src/library.cpp
   src/notes.cpp
@@ -150,6 +152,7 @@ if(DORLI_TESTS)
   add_executable(unit_tests
     tests/unit/test_app.cpp
     tests/unit/test_backup.cpp
+    tests/unit/test_bookfolder.cpp
     tests/unit/test_books.cpp
     tests/unit/test_cards.cpp
     tests/unit/test_dlbook.cpp

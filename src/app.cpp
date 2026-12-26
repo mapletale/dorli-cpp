@@ -42,6 +42,7 @@ const std::vector<App::Menu>& App::menus() {
          {{to_translate("&Scan folders"), "scan"},
           {to_translate("&Folders..."), "folders"},
           {to_translate("&Add a book..."), "add"},
+          {to_translate("B&ook folder..."), "book_folder"},
           {nullptr, nullptr},
           {to_translate("&Virtual libraries..."), "virtual"},
           {to_translate("&Tags of the library..."), "all_tags"},
@@ -69,7 +70,8 @@ const std::vector<App::Menu>& App::menus() {
           {nullptr, nullptr},
           {to_translate("Facts &from the file again"), "reread"},
           {to_translate("&Where is the file..."), "locate"},
-          {to_translate("Re&move from the library"), "remove"}}},
+          {to_translate("Re&move from the library"), "remove"},
+          {to_translate("&Delete the file from the disk..."), "delete_file"}}},
         {to_translate("L&ist"),
          {{to_translate("&Continue reading..."), "recent"},
           {to_translate("&Notes of all the books..."), "all_notes"},
@@ -177,7 +179,11 @@ void App::open_paths(const std::vector<std::string>& paths) {
         }
     }
     if (folders) scan();
-    for (const Path& f : files) add_file(f);
+    std::vector<std::string> found;
+    for (const Path& f : files) {
+        for (std::string& id : add_file(f)) found.push_back(std::move(id));
+    }
+    keep_books(found);
 }
 
 // ---------------------------------------------------------------- the list
@@ -669,6 +675,8 @@ void App::execute(const std::string& command) {
         {"scan", &App::cmd_scan},
         {"folders", &App::cmd_folders},
         {"add", &App::cmd_add},
+        {"book_folder", &App::cmd_book_folder},
+        {"delete_file", &App::cmd_delete_file},
         {"virtual", &App::cmd_virtual},
         {"all_tags", &App::cmd_all_tags},
         {"removed", &App::cmd_removed},

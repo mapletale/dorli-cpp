@@ -4,6 +4,7 @@ Set DORLI to the path of the program.
 """
 
 import os
+import pathlib
 import signal
 import sys
 import threading
@@ -166,6 +167,12 @@ def start():
     made = []
 
     def run(*args, **kw):
+        data = (kw.get("env") or {}).get("DORLI_DATA")
+        if data and (os.path.isdir(data) or os.path.isdir(os.path.dirname(data)) and not os.path.exists(data)):
+            library = pathlib.Path(data) / "library.json"
+            library.parent.mkdir(exist_ok=True)
+            if not library.exists():                    # no question about copying the new books
+                library.write_text('{"format": 1, "folders": [], "copy_books": false}', encoding="utf-8")
         made.append(Terminal(args, **kw))
         return made[-1]
     yield run

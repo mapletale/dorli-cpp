@@ -11,15 +11,19 @@
 namespace dorli {
 
 // A bar while the work goes on; Esc asks whether to stop it.
-std::function<bool(std::size_t, std::size_t)> App::watch(const std::string& title, const std::string& question) {
+std::function<bool(const std::string&, std::size_t, std::size_t)> App::steps(const std::string& title, const std::string& question) {
     using Clock = std::chrono::steady_clock;
-    return [this, title, question, drawn = Clock::now()](std::size_t done, std::size_t total) mutable {
+    return [this, title, question, drawn = Clock::now()](const std::string& what, std::size_t done, std::size_t total) mutable {
         if (Clock::now() - drawn < std::chrono::milliseconds(100)) return true;
-        ui.progress(title, "", done, total);
+        ui.progress(title, printable(what), done, total);
         drawn = Clock::now();
         const auto e = ui.poll();
         return !e || !e->is("Esc") || !ui.confirm(title, question, false);
     };
+}
+
+std::function<bool(std::size_t, std::size_t)> App::watch(const std::string& title, const std::string& question) {
+    return [step = steps(title, question)](std::size_t done, std::size_t total) mutable { return step("", done, total); };
 }
 
 void App::show_unread(const std::vector<std::string>& names) {

@@ -410,6 +410,62 @@ class Test:
             a, b = (without_places(self.cards(d, folder)) for d in (self.data[1], os.path.join(self.root, "restored")))
             self.same("Dornix Library restores " + folder, b, a)
 
+    def sha(self, place):
+        from dorlib import scan
+        try:
+            return self.theirs.library.sha256(scan.read_member(place["path"], place["member"])[1])
+        except (KeyError, zipfile.BadZipFile):
+            return None
+
+    def copy(self):
+        """Both programs copy the books into folders of their own; then this one deletes the originals."""
+        from dorlib import bookfolder
+        own = [os.path.join(self.root, n) for n in ("their copies", "our copies")]
+        self.theirs.lib.set_option(book_folder=own[0])
+        copier = bookfolder.Copier(self.theirs.lib, sorted(bookfolder.without_copy(self.theirs.lib)))
+        for _step in copier.run():
+            pass
+        found = bookfolder.Originals(self.theirs.lib, copier.copied)
+        ours = self.ours("copy", path=own[1])
+        self.same("copied", sorted(copier.copied), sorted(ours["copied"]))
+        self.same("not copied", len(copier.failed), ours["failed"])
+        self.same("originals", sorted(found.paths), sorted(ours["paths"]))
+        self.same("kept", {k: sorted(v) for k, v in found.kept.items()}, {k: sorted(v) for k, v in ours["kept"].items()})
+        self.same("size", found.size, ours["size"])
+
+        def tree(folder):
+            return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(pathlib.Path(folder).rglob("*")) if p.is_file()}
+        self.same("the book folder", tree(own[0]), tree(own[1]))
+
+        def cards(n):
+            out = self.cards(self.data[n], "books")
+            for card in out.values():
+                for f in card["files"]:
+                    for x in f["locations"]:
+                        if x["path"].startswith(own[n]):
+                            x["path"], x["mtime"] = x["path"][len(own[n]):], 0
+            return out
+        self.same("cards of the copies", cards(0), cards(1))
+        # A file that has changed since the last scan may hold another book now: it stays.
+        changed = {x["path"] for card in self.cards(self.data[0], "books").values() for f in card["files"] for x in f["locations"]
+                   if x["path"] in found.paths and self.sha(x) != f["sha256"]}
+        deleted, failed = self.ours("delete", ids=copier.copied)
+        self.same("not deleted", sorted(changed), sorted(path for path, _why in failed))
+        self.same("deleted", len(found.paths) - len(changed), deleted)
+        for path in found.paths:
+            self.same("is there " + path, path in changed, os.path.exists(path))
+        for paths in found.kept.values():
+            for path in paths:
+                self.same("is there " + path, True, os.path.exists(path))
+        readable = 0
+        for card in self.cards(self.data[1], "books").values():
+            for f in card["files"]:
+                for x in f["locations"]:
+                    if os.path.exists(x["path"]) and x["path"].startswith(own[1]):
+                        self.same("the copy", f["sha256"], self.sha(x))
+                        readable += 1
+        self.same("books with a copy", len(copier.copied), readable)
+
     def run(self, steps):
         for _i in range(steps):
             self.change_files()
@@ -431,8 +487,10 @@ class Test:
                 self.open()
                 self.check()
         self.back_up()
+        books = len(self.cards(self.data[1], "books"))
+        self.copy()
         self.close()
-        return len(self.cards(self.data[1], "books"))
+        return books
 
 
 OPF = """<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Из OPF</dc:title>

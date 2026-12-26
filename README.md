@@ -78,6 +78,11 @@ get a card with the facts from the file, and Enter opens them in another program
 computer, with this program or with Dornix Library, takes it like any book, and joins the notes with those it has. It is
 an ordinary ZIP archive.
 
+If you agree, new books are copied into one folder, `~/Dorli Library` unless you choose another. Each copy is read back
+and compared with the book. Then you can have the originals deleted: just before that the copy is compared once more, and
+the card that knows it is written to the disk first. The files of a calibre library, of Dornix Library and archives with
+other files in them are never deleted this way.
+
 The files of books are never changed: a card is found by the contents of the file, so files can be moved and renamed.
 The next scan reads only what is new. Facts that calibre has written to `metadata.opf` are used too.
 

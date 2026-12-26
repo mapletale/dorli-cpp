@@ -352,7 +352,8 @@ bool Scanner::read_one(const std::string& path, const std::string& member, const
                 if (f["sha256"] != old.sha) continue;
                 for (const Json& x : f["locations"]) {
                     const Location l = location_of(x);
-                    elsewhere |= !l.same_place(here) && file_exists(path_of(l.path));
+                    // The library's own copy does not hide the question about a new version of the original.
+                    elsewhere |= !l.same_place(here) && file_exists(path_of(l.path)) && (library_.is_own(path) || !library_.is_own(l.path));
                 }
             }
             if (owner.empty() && !elsewhere) {
@@ -417,6 +418,7 @@ void Scanner::check_missing() {
             }
         }
     }
+    const bool away = library_.is_disconnected();       // the copies there will be back
     for (const auto& [id, gone] : dead) {
         if (!alive.contains(id) || !library_.get(id)) continue;
         library_.update(
@@ -427,7 +429,7 @@ void Scanner::check_missing() {
                     for (const Json& x : f["locations"]) {
                         const Location l = location_of(x);
                         const std::string key = place_key(l.path, l.member);
-                        if (!places.contains(key) || waiting.contains(key)) left.push_back(x);
+                        if (!places.contains(key) || waiting.contains(key) || (away && library_.is_own(l.path))) left.push_back(x);
                     }
                     f["locations"] = std::move(left);
                 }

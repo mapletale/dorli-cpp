@@ -19,6 +19,8 @@ namespace dorli {
 // Why a file cannot be read, in the language of the interface.
 std::string reason_text(const std::string& text);
 
+class Originals;
+
 class App {
 public:
     // colors: see terminal_colors().
@@ -115,15 +117,32 @@ private:
 
     // keeping.cpp
     std::function<bool(std::size_t, std::size_t)> watch(const std::string& title, const std::string& question);
+    // The same with the name of what is being done.
+    std::function<bool(const std::string&, std::size_t, std::size_t)> steps(const std::string& title, const std::string& question);
     void show_unread(const std::vector<std::string>& names);
     void cmd_backup();
     void cmd_import();
+
+    // keeping_books.cpp: the book folder
+    // New books: copies them into the book folder and offers to delete the originals.
+    void keep_books(const std::vector<std::string>& ids);
+    std::string now_book_folder() const;
+    bool ask_to_keep(const std::vector<std::string>& ids);
+    std::optional<std::string> ask_book_folder(const std::string& now);
+    std::vector<std::string> copy_now(const std::vector<std::string>& ids);
+    void offer_to_delete(const std::vector<std::string>& ids);
+    void delete_originals(const std::string& title, Originals& originals);
+    void move_book_folder();
+    bool has_space(const std::string& title, const Path& folder, std::int64_t need);
+    void show_failures(const std::vector<std::pair<std::string, std::string>>& failed);
+    void cmd_book_folder();
+    void cmd_delete_file();
 
     // app_commands.cpp
     void set_sort(const std::string& key, bool reverse);
     void scan();
     bool ask_folder();
-    void add_file(const Path& path);
+    std::vector<std::string> add_file(const Path& path);      // returns the books
     void ask_changed(Scanner& scanner);
     void show_problems(const std::vector<Scanner::Problem>& problems);
     void edit_virtual(const std::string& old, const std::string& name, const std::string& query);

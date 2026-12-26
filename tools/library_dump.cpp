@@ -5,6 +5,7 @@
 #include <iostream>
 
 #include "backup.h"
+#include "bookfolder.h"
 #include "dlbook.h"
 #include "library.h"
 #include "scan.h"
@@ -64,6 +65,17 @@ Json answer(Library& library, const Json& command) {
         const std::string book = read_file(path_of(command["source"].get<std::string>()));
         Disk().write(path_of(command["path"].get<std::string>()),
                      make_dlbook(command["card"], command["name"].get<std::string>(), book, cover, command["personal"]), false);
+    }
+    if (what == "copy") {
+        library.set_book_folder(command["path"]);
+        const auto copied = copy_books(library, without_copy(library));
+        const Originals found(library, copied.copied);
+        return {{"copied", copied.copied}, {"failed", copied.failed.size()}, {"paths", found.paths}, {"kept", found.kept}, {"size", found.size}};
+    }
+    if (what == "delete") {
+        Originals found(library, command["ids"].get<std::vector<std::string>>());
+        found.remove();
+        return {found.deleted, found.failed};
     }
     if (what == "backup") return back_up(library, path_of(command["path"].get<std::string>()))->books;
     if (what == "import" || what == "replace") {

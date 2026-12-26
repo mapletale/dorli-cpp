@@ -2,6 +2,9 @@
 
 #include <utf8proc.h>
 
+#include <cstdlib>
+#include <memory>
+
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
@@ -145,6 +148,15 @@ Text upper(TextView s) {
     Text out(s);
     for (char32_t& c : out) c = static_cast<char32_t>(utf8proc_toupper(static_cast<utf8proc_int32_t>(c)));
     return out;
+}
+
+Text nfc(TextView s) {
+    const std::string text = to_utf8(s);
+    utf8proc_uint8_t* out = nullptr;
+    const auto n = utf8proc_map(reinterpret_cast<const utf8proc_uint8_t*>(text.data()), static_cast<utf8proc_ssize_t>(text.size()), &out,
+                                static_cast<utf8proc_option_t>(UTF8PROC_STABLE | UTF8PROC_COMPOSE));
+    const std::unique_ptr<utf8proc_uint8_t, void (*)(void*)> owner(out, std::free);
+    return n < 0 ? Text(s) : from_utf8({reinterpret_cast<const char*>(out), static_cast<std::size_t>(n)});
 }
 
 Text casefold(TextView s) {

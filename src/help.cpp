@@ -49,7 +49,7 @@ A .dlbook file brings its card and notes along.
 Library, Folders which folders are scanned, with or without text files
 A book is recognized by its contents. If its file is moved or renamed,
 the card and the place stay with it after the next scan.
-The files of books are never changed or deleted.
+The files of books are never changed, and deleted only if you say so.
 
 ## The card
 F4               the card of the book, or of all the marked books
@@ -68,6 +68,15 @@ Ctrl+V           paste from the clipboard
 A text is kept on the disk while it is typed. If the program or the
 computer stops, the text is offered the next time:
 Library, Unsaved texts
+
+## Book folder
+New books are copied into one folder of the library, if you agree.
+Then you can have the originals deleted; every copy is checked first.
+Originals stay in calibre libraries, in Dornix Library and in archives
+with other files.
+Library, Book folder     copy the books added before, choose another
+                 folder, switch copying and the question on and off
+Book, Delete the file    the files of one book, the copy too, for good
 
 ## Backup, and cards from another library
 Library, Back up the cards   one ZIP file with all the cards: notes,
@@ -126,7 +135,7 @@ F3               добавить: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
 Библиотека, Папки   какие папки сканировать и брать ли текстовые файлы
 Книга узнаётся по содержимому. Если файл переместили или переименовали,
 карточка и место чтения останутся при нём после следующего сканирования.
-Файлы книг никогда не меняются и не удаляются.
+Файлы книг никогда не меняются, а удаляются, только если вы велите.
 
 ## Карточка
 F4               карточка книги или сразу всех отмеченных книг
@@ -145,6 +154,15 @@ Ctrl+V           вставить из буфера обмена
 Пока вы набираете текст, он хранится на диске. Если программа или
 компьютер остановится, в следующий раз текст будет предложен снова:
 Библиотека, Несохранённые тексты
+
+## Папка книг
+Новые книги копируются в одну папку библиотеки, если вы согласны.
+Потом можно удалить оригиналы; каждая копия сначала проверяется.
+Остаются оригиналы в библиотеке calibre, в Dornix Library и в архивах
+с другими файлами.
+Библиотека, Папка книг   скопировать добавленные раньше, выбрать другую
+                 папку, включить и выключить копирование и вопрос
+Книга, Удалить файл      файлы одной книги, и копию тоже, насовсем
 
 ## Резервная копия и карточки из другой библиотеки
 Библиотека, Резервная копия карточек   один файл ZIP: все карточки
@@ -203,7 +221,8 @@ Un fichier .dlbook apporte sa fiche et ses notes.
 Bibliothèque, Dossiers   quels dossiers, avec ou sans fichiers texte
 Un livre est reconnu à son contenu. Si son fichier est déplacé ou
 renommé, la fiche et la page restent avec lui après l'analyse suivante.
-Les fichiers des livres ne sont jamais modifiés ni supprimés.
+Les fichiers des livres ne sont jamais modifiés, et supprimés seulement
+si vous le demandez.
 
 ## La fiche
 F4               la fiche du livre ou de tous les livres marqués
@@ -222,6 +241,15 @@ Ctrl+V           coller le presse-papiers
 Le texte est gardé sur le disque pendant que vous l'écrivez. Si le
 programme ou l'ordinateur s'arrête, il est proposé la fois suivante :
 Bibliothèque, Textes non enregistrés
+
+## Dossier des livres
+Les nouveaux livres sont copiés dans un seul dossier, si vous voulez.
+Les originaux peuvent ensuite être supprimés ; la copie est vérifiée.
+Ils restent dans calibre, dans Dornix Library et dans les archives avec
+d'autres fichiers.
+Bibliothèque, Dossier des livres   copier les livres déjà ajoutés,
+                 changer de dossier, activer la copie et la question
+Livre, Supprimer le fichier   les fichiers d'un livre et sa copie
 
 ## Sauvegarde et fiches d'une autre bibliothèque
 Bibliothèque, Sauvegarder les fiches   un seul fichier ZIP : toutes les

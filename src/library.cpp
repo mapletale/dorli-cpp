@@ -551,6 +551,71 @@ void Library::drop_folder(const std::string& path) {
     cards_.save_library(library);
 }
 
+// ---------------------------------------------------------------- the book folder
+void Library::set_option(const char* name, Json value) {
+    Json library = cards_.library();
+    library[name] = std::move(value);
+    cards_.save_library(library);
+}
+
+std::string Library::book_folder() const {
+    const auto i = cards_.library().find("book_folder");
+    return i != cards_.library().end() && i->is_string() ? i->get<std::string>() : "";
+}
+
+std::optional<bool> Library::copy_books() const {
+    const auto i = cards_.library().find("copy_books");
+    return i != cards_.library().end() && i->is_boolean() ? std::optional(i->get<bool>()) : std::nullopt;
+}
+
+bool Library::keep_originals() const {
+    const auto i = cards_.library().find("keep_originals");
+    return i != cards_.library().end() && i->is_boolean() && i->get<bool>();
+}
+
+bool Library::is_own(const std::string& path) const {
+    const std::string folder = book_folder();
+    if (folder.empty()) return false;
+    const auto inside = [](const Path& file, const Path& root) {
+#ifdef _WIN32
+        const std::string name = to_utf8(lower(from_utf8(utf8_of(file)))), begin = to_utf8(lower(from_utf8(utf8_of(root))));
+        const char separator = '\\';
+#else
+        const std::string& name = file.native();
+        const std::string& begin = root.native();
+        const char separator = '/';
+#endif
+        return name.starts_with(begin) && name.size() > begin.size() && (begin.ends_with(separator) || name[begin.size()] == separator);
+    };
+    const Path file = full_path(path_of(path)), root = full_path(path_of(folder));
+    if (inside(file, root)) return true;
+    std::error_code e, f;                   // the same folder may be reached by a link
+    const Path real_file = std::filesystem::weakly_canonical(file, e), real_root = std::filesystem::weakly_canonical(root, f);
+    return !e && !f && inside(real_file, real_root);
+}
+
+bool Library::is_disconnected() {
+    const std::string folder = book_folder();
+    std::error_code e;
+    if (folder.empty()) return false;
+    if (!std::filesystem::is_empty(path_of(folder), e) && !e) return false;
+    Query q = index_->query("SELECT DISTINCT path FROM locations");
+    while (q.next()) {
+        if (is_own(q.text(0))) return true;
+    }
+    return false;
+}
+
+std::int64_t Library::total_size(const std::vector<std::string>& ids) {
+    std::int64_t out = 0;
+    for (const std::string& id : ids) {
+        Query q = index_->query("SELECT sum(size) FROM files WHERE book = ?");
+        q << id;
+        if (q.next()) out += q.number(0);
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------- books
 std::optional<Json> Library::get(const std::string& id) const {
     auto card = cards_.get(id);
@@ -626,6 +691,12 @@ void Library::replace_contents(const std::string& id, const std::string& old_sha
             if (f["sha256"] != old_sha) continue;
             if (!f.contains("previous") || !f["previous"].is_array()) f["previous"] = Json::array();
             f["previous"].push_back(old_sha);
+            for (const Json& x : f["locations"]) {      // copy_books() deletes them when the new version is copied
+                const std::string path = x["path"];
+                if (path == location.path || !is_own(path)) continue;
+                if (!f.contains("old_copies") || !f["old_copies"].is_array()) f["old_copies"] = Json::array();
+                f["old_copies"].push_back(path);
+            }
             f["sha256"] = sha;
             f["size"] = size;
             f["type"] = info.format;

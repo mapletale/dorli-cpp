@@ -32,6 +32,7 @@ int digit_value(char32_t c);
 Text lower(TextView s);
 Text upper(TextView s);             // one to one: "ß" stays
 Text casefold(TextView s);
+Text nfc(TextView s);               // a letter and its accent become one character where there is one
 
 TextView lstrip(TextView s);
 TextView rstrip(TextView s);

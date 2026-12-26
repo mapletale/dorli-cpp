@@ -76,6 +76,19 @@ public:
     void set_folder(const Folder& folder);
     void drop_folder(const std::string& path);
 
+    // ---------------------------------------------------------- the book folder, see bookfolder.h
+    std::string book_folder() const;                // empty if it was never chosen
+    std::optional<bool> copy_books() const;         // copy new books there? Nothing: the user was not asked yet
+    bool keep_originals() const;                    // do not ask about deleting the files the copies were made from
+    void set_book_folder(const std::string& path) { set_option("book_folder", path); }
+    void set_copy_books(bool on) { set_option("copy_books", on); }
+    void set_keep_originals(bool on) { set_option("keep_originals", on); }
+    bool is_own(const std::string& path) const;     // is the file in the book folder?
+    // Books were copied into the book folder, but now it is not there or empty: its disk is not connected. A new folder
+    // in its place would hide the trouble and spread the books over two disks.
+    bool is_disconnected();
+    std::int64_t total_size(const std::vector<std::string>& ids);      // of the books, unpacked
+
     // ---------------------------------------------------------- saved searches that work as separate libraries
     struct Virtual {
         std::string name, query;
@@ -131,6 +144,7 @@ public:
 
 private:
     void open(const Progress& progress);
+    void set_option(const char* name, Json value);
     std::string removed_id(const std::string& sha);     // of a removed book, or an empty string
     std::string free_id(const std::string& base) const;
     void open_index();

@@ -29,7 +29,9 @@ std::map<std::string, std::string> tree(const Path& folder) {
 std::map<std::string, std::string> cards_in(const Path& data) {
     auto out = tree(data / "books");
     for (const auto& [name, text] : tree(data / "removed")) out["removed/" + name] = text;
-    out["library.json"] = read_file(data / "library.json");
+    Json library = *parse_json(read_file(data / "library.json"));
+    library.erase("copy_books");            // the choice of this computer is not brought to another library
+    out["library.json"] = dump_json(library);
     return out;
 }
 

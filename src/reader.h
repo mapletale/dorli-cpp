@@ -118,6 +118,7 @@ private:
     void delete_note();
     void bookmark();
     void copy(bool with_source);
+    void look_up();
     struct Reference {
         std::string text;
         const Link* link;

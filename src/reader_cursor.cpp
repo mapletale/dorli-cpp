@@ -7,6 +7,7 @@
 
 #include "reader.h"
 #include "times.h"
+#include "translate.h"
 #include "translation.h"
 #include "unicode.h"
 
@@ -232,6 +233,8 @@ bool Reader::cursor_key(const std::string& k) {
         copy(true);
     } else if (k == "C-c" || k == "C-Ins") {
         copy(false);
+    } else if (k == "t" || k == "T") {
+        look_up();
     } else {
         return false;
     }
@@ -243,7 +246,7 @@ void Reader::menu() {
     const auto note = note_here();
     const std::string last = app_.settings.highlight;
     std::vector<std::pair<std::string, std::function<void()>>> all;
-    all.reserve(8);
+    all.reserve(9);
     if (note) {
         all.emplace_back(note->value("comment", "").empty() ? tr("Add a comment") : tr("Edit the comment"), [this] { comment(); });
         all.emplace_back(tr("Another color..."), [this] { choose_color(); });
@@ -256,6 +259,7 @@ void Reader::menu() {
     if (!anchor_ && !(note && note->value("color", "").empty())) {
         all.emplace_back(tr("Comment on the paragraph..."), [this] { comment_on_paragraph(); });
     }
+    all.emplace_back(tr("Translate"), [this] { look_up(); });
     all.emplace_back(tr("Bookmark..."), [this] { bookmark(); });
     all.emplace_back(tr("Copy with the author and the title"), [this] { copy(true); });
     all.emplace_back(tr("Copy the text only"), [this] { copy(false); });
@@ -370,6 +374,19 @@ void Reader::copy(bool with_source) {
     } else {
         app_.say(tr("The clipboard cannot be used"), true);
     }
+}
+
+// Translates the selected text or the word at the cursor; without a cursor asks for a word.
+void Reader::look_up() {
+    const auto card = app_.library.get(id_);
+    const std::string lang = card ? card_text(*card, "lang") : "";
+    if (!cursor_) return translate(app_, "", lang);
+    const Word last = std::max(anchor_.value_or(*cursor_), *cursor_);
+    std::optional<int> row;
+    for (const OnScreen& s : on_screen_) {
+        if (s.line->chapter == last.chapter && s.line->block == last.block && s.line->start <= last.start && last.start < s.line->end) row = s.y;
+    }
+    translate(app_, selected_text(), lang, row);
 }
 
 // ---------------------------------------------------------------- links

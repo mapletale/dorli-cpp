@@ -112,7 +112,7 @@ std::string Web::get(const std::string& start, const std::atomic<bool>& stop, st
     Transfer t{&stop, &progress, {}, max};
     char why[CURL_ERROR_SIZE] = "";
     curl_easy_setopt(c, CURLOPT_USERAGENT, "dorli-cpp/" DORLI_VERSION);
-    curl_easy_setopt(c, CURLOPT_ACCEPT_ENCODING, "");
+    if (!progress) curl_easy_setopt(c, CURLOPT_ACCEPT_ENCODING, "");
     curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, patience);
     curl_easy_setopt(c, CURLOPT_LOW_SPEED_LIMIT, 1L);

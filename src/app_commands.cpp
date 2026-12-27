@@ -61,6 +61,12 @@ bool App::ask_folder() {
     return true;
 }
 
+std::optional<Path> App::ask_file(const std::string& title, const std::function<bool(const std::string&)>& accept) {
+    const auto path = ui.choose_file(title, last_folder_, false, accept);
+    if (path) last_folder_ = path->parent_path();
+    return path;
+}
+
 void App::cmd_folders() {
     std::size_t at = 0;
     while (true) {
@@ -143,7 +149,7 @@ void App::show_problems(const std::vector<Scanner::Problem>& problems) {
 }
 
 void App::cmd_add() {
-    const auto path = ui.choose_file(tr("Add a book"), last_folder_, false, [](const std::string& name) { return is_wanted(name); });
+    const auto path = ask_file(tr("Add a book"), [](const std::string& name) { return is_wanted(name); });
     if (!path) return;
     last_folder_ = path->parent_path();
     keep_books(add_file(*path));

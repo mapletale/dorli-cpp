@@ -47,6 +47,16 @@ Ctrl+D           find facts online for the book or the marked books;
                  the ISBN are sent, and only by this command.
 Library, Sources of facts   switch the sources on and off
 
+## The opinion of an AI
+Ctrl+P           copy a request about the book (or up to 10 marked
+                 books) to the clipboard; paste it into any AI chat
+Ctrl+V           take the answer you have copied from the chat: score,
+                 how well known the book is, age, what to read next,
+                 tags. You choose what goes into the card.
+The program itself sends nothing. The request holds the facts of the
+book, never its text, your tags, notes or ratings.
+ai:>=8   fame:>=4   age:<=12     find books by the opinion of the AI
+
 ## Adding books
 F2               scan the folders: only new and changed files
 F3               add one book: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
@@ -140,6 +150,16 @@ Ctrl+D           найти сведения в сети для книги ил�
                  вы выбираете, что сохранить. Отправляются только
                  название, автор и ISBN и только этой командой.
 Библиотека, Источники сведений   включить и выключить
+
+## Мнение ИИ
+Ctrl+P           скопировать запрос о книге (или об отмеченных, до 10)
+                 в буфер обмена; вставьте его в любой чат с ИИ
+Ctrl+V           взять ответ, скопированный из чата: оценка,
+                 известность, возраст, что читать дальше, теги.
+                 Вы выбираете, что попадёт в карточку.
+Сама программа ничего не отправляет. В запросе есть сведения о книге,
+но нет её текста, ваших тегов, заметок и оценок.
+ai:>=8   fame:>=4   age:<=12     найти книги по мнению ИИ
 
 ## Добавление книг
 F2               сканировать папки: только новые и изменённые файлы
@@ -235,6 +255,16 @@ Ctrl+D           chercher en ligne pour le livre ou les livres marqués ;
                  et l'ISBN sont envoyés, par cette commande seulement.
 Bibliothèque, Sources d'informations   les activer, les désactiver
 
+## L'avis d'une IA
+Ctrl+P           copier une demande sur le livre (ou sur 10 livres
+                 marqués au plus) ; collez-la dans un chat d'IA
+Ctrl+V           prendre la réponse copiée du chat : note, notoriété,
+                 âge, que lire ensuite, étiquettes. Vous choisissez
+                 ce qui va dans la fiche.
+Le programme n'envoie rien. La demande contient les informations du
+livre, jamais son texte, ni vos étiquettes, notes ou remarques.
+ai:>=8   fame:>=4   age:<=12     chercher selon l'avis de l'IA
+
 ## Ajouter des livres
 F2               analyser les dossiers : fichiers nouveaux et modifiés
 F3               ajouter : FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
@@ -321,6 +351,14 @@ Y, Ctrl+C                copy with the author and title, copy the text
 In the margin: > bookmark, * comment. Click a highlight to see its
 comment at the bottom of the screen.
 
+## Translating words
+T                        translate the word at the cursor or the chosen
+                         text; without the cursor - type any word
+T in the window          look up another word
+Library, Dictionaries    download free dictionaries of FreeDict, add
+                 your own: StarDict, DSL, dictd. They work offline.
+A form is found by its base word: went - go, mice - mouse.
+
 ## Lists of notes
 Ctrl+N                   notes of the selected book
 List, Notes of all the books      the same for the whole library
@@ -366,6 +404,14 @@ Y, Ctrl+C                копировать с автором и назван�
 На полях: > закладка, * комментарий. Щёлкните по выделению, и
 комментарий появится внизу экрана.
 
+## Перевод слов
+T                        перевести слово под курсором или выделенный
+                         текст; без курсора - набрать любое слово
+T в окне перевода        найти другое слово
+Библиотека, Словари      скачать бесплатные словари FreeDict,
+                 добавить свои: StarDict, DSL, dictd. Работают без сети.
+Форма слова находится по начальной: went - go, людей - человек.
+
 ## Списки заметок
 Ctrl+N                   заметки выбранной книги
 Список, Заметки всех книг         то же для всей библиотеки
@@ -410,6 +456,14 @@ Entrée                   ouvrir la note, ou le menu de tout cela
 Y, Ctrl+C                copier avec l'auteur et le titre, ou sans
 En marge : > signet, * commentaire. Cliquez sur un surlignage pour
 voir son commentaire en bas de l'écran.
+
+## Traduire des mots
+T                        traduire le mot sous le curseur ou la
+                         sélection ; sans curseur, taper un mot
+T dans la fenêtre        chercher un autre mot
+Bibliothèque, Dictionnaires   télécharger ceux de FreeDict, ajouter
+                 les vôtres : StarDict, DSL, dictd. Sans internet.
+Une forme mène au mot de base : went - go, chevaux - cheval.
 
 ## Listes de notes
 Ctrl+N                   notes du livre choisi

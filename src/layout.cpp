@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "ai.h"
 #include "library.h"
 #include "text.h"
 #include "translation.h"
@@ -209,6 +210,7 @@ std::vector<Value> links(const Json& card, const std::string& field) {
         if (kind.empty()) return {};
         return {{to_utf8(upper(from_utf8(kind))), exact_query("format", kind)}};
     }
+    if (field == "ai") return opinion_links(assessment_of(card));
     if (field == "authors" || field == "genres" || field == "tags") {
         std::vector<Value> out;
         const std::string name = field.substr(0, field.size() - 1);

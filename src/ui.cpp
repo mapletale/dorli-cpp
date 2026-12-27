@@ -651,7 +651,8 @@ void Ui::edit_text(const std::string& title, const std::string& text, const Json
 }
 
 // ---------------------------------------------------------------- texts
-bool Ui::view_text(const std::string& title, const std::string& text, const std::string& hint, const std::string& go) {
+bool Ui::view_text(const std::string& title, const std::string& text, const std::string& hint, const std::string& go,
+                   std::optional<int> beside) {
     std::vector<std::string> source, lines;
     for (std::size_t i = 0; i <= text.size();) {
         const std::size_t end = std::min(text.find('\n', i), text.size());
@@ -660,14 +661,18 @@ bool Ui::view_text(const std::string& title, const std::string& text, const std:
     }
     int top = 0, wide = -1;
     while (true) {
-        const int room = std::max(4, std::min(std::max({widest(source), text_width(title) + 4, text_width(hint)}), width() - 8));
+        const int room = std::max(4, std::min(std::max({widest(source), text_width(title) + 4, text_width(hint)}), std::min(width() - 8, 84)));
         if (room != wide) {
             lines.clear();
             for (const std::string& l : source) {
                 if (text_width(l) <= room) {
                     lines.push_back(l);
-                } else {
-                    for (std::string& part : wrapped(l, room)) lines.push_back(std::move(part));
+                } else {                    // the rest of a line begins where the line does
+                    std::size_t lead = std::min(l.find_first_not_of(' '), l.size());
+                    if (lead > 8 || static_cast<int>(lead) > room / 2) lead = 0;
+                    for (const std::string& part : wrapped(std::string_view(l).substr(lead), room - static_cast<int>(lead))) {
+                        lines.push_back(std::string(lead, ' ') + part);
+                    }
                 }
             }
             wide = room;
@@ -675,7 +680,12 @@ bool Ui::view_text(const std::string& title, const std::string& text, const std:
         const int total = static_cast<int>(lines.size());
         draw_background();
         const int extra = hint.empty() ? 0 : 1;
-        const Box b = centered(room + 4, total + 2 + extra);
+        Box b = centered(room + 4, total + 2 + extra);
+        if (beside && height() >= 14) {
+            const int above = *beside, below = height() - *beside - 2;      // the rows there, without the shadow
+            b.h = std::min(b.h, std::max(5, std::max(above, below)));
+            b.y = below >= above ? *beside + 1 : std::max(0, *beside - b.h);
+        }
         frame(b, title);
         const int rows = std::max(1, b.h - 2 - extra);
         top = std::clamp(top, 0, std::max(0, total - rows));
@@ -688,6 +698,7 @@ bool Ui::view_text(const std::string& title, const std::string& text, const std:
         scroll_bar(b.x + b.w - 1, b.y + 1, rows, top, total);
         show();
         const Event e = read();
+        if (go == "Enter" && e.is("Enter")) return true;
         if (e.is("Esc") || e.is("Enter") || e.is("F1") || e.is("F10") || hot_matches(e, "q")) return false;
         if (!go.empty() && hot_matches(e, go)) return true;
         if (e.is("Up") || e.is("Down")) {

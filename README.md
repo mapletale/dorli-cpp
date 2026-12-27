@@ -26,6 +26,7 @@ Type to filter the list: words, `"phrases"`, `author:tolstoy`, `year:1860..1870`
 | Ins, Ctrl+A | mark books: the card, status, rating and tags then change in all of them |
 | Ctrl+T, Ctrl+L | tags, virtual libraries |
 | Ctrl+D | facts about the book from the internet |
+| Ctrl+P, Ctrl+V | a request for an AI chat goes to the clipboard, its answer comes back to the card |
 | Ctrl+N | notes of the book; List, Notes of all the books |
 | Tab | to the panels at the sides of the list |
 | Alt+X | exit |
@@ -39,6 +40,7 @@ In a book:
 | F, U | footnotes and links of the page, back to the place before a jump |
 | Enter | a cursor; Shift and the arrows select |
 | 1 to 6, C | highlight in a color, comment |
+| T | translate the word at the cursor or the selected text; without a cursor, any word |
 | B, L | bookmark, the list of notes; there F2 saves them as Markdown |
 | J, + and -, 1, 2, 0 | justified lines, width of the page, one or two pages |
 
@@ -67,8 +69,8 @@ dorli --restore cards.zip                                   # puts the backup in
 The same is in the menu Library. A backup has the cards with notes, tags and places in the books, and, if you want, the
 books. Every file of a backup is read again and checked before the backup is called ready. Books of a backup that are not
 on this computer go to the book folder; those that are here are not written again. Both programs read the backups of each
-other; what is only in the backup of Dornix Library, such as dictionaries, is left in it. The library that cards are taken
-from is only read.
+other, with the dictionaries, which go with the books. Plugins and settings in a backup of Dornix Library are left in it.
+The library that cards are taken from is only read.
 
 An import keeps what is here: other cards fill the empty fields, and notes and tags of both sides stay. It can be
 repeated at any time, and then takes only what is new. A restore makes the library the same as the backup. Before both, the
@@ -79,6 +81,19 @@ present library is saved to `backups` in the folder with the data.
 Ctrl+D asks Open Library and FantLab, and Google Books if you give a free key to it, about the book or about all the
 marked books. You see the old and the new value of every field and choose what to save. The title, the author and the ISBN
 are sent, nothing else, and only by this command. The sources are switched on and off in the menu Library.
+
+## Dictionaries
+
+T in a book translates without the internet. Library, Dictionaries downloads free dictionaries of
+[FreeDict](https://freedict.org) and takes your own files: StarDict, DSL of Lingvo and dictd, also in ZIP and tar
+archives. A form is found by its base word in English, Russian and French: went - go, mice - mouse.
+
+## The opinion of an AI
+
+The program never talks to an AI itself. Ctrl+P copies a request about the book, or about up to 10 marked books; paste
+it into any AI chat, copy the answer and press Ctrl+V. The score, how well known the book is, the age, what to read next
+and tags are shown, and you choose what goes into the card. The request holds the facts of the book, never its text, your
+tags, notes or ratings. `ai:>=8 fame:>=4` finds books by the opinion.
 
 ## Books and data
 

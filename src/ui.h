@@ -140,8 +140,9 @@ public:
     // The same for a text of many lines.
     void edit_text(const std::string& title, const std::string& text, const Json& place,
                    const std::function<void(const std::string&)>& save);
-    // go: a letter that closes the window too; returns true if it was pressed.
-    bool view_text(const std::string& title, const std::string& text, const std::string& hint = "", const std::string& go = "");
+    // go: a letter, or "Enter", that closes the window too; returns true if it was pressed. beside: a row that is not covered.
+    bool view_text(const std::string& title, const std::string& text, const std::string& hint = "", const std::string& go = "",
+                   std::optional<int> beside = std::nullopt);
     // The window with this text stays until done(). False if the user has pressed Esc.
     bool wait(const std::string& title, const std::function<std::string()>& text, const std::function<bool()>& done);
     void progress(const std::string& title, const std::string& what, std::size_t done, std::size_t total);

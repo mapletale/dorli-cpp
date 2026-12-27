@@ -6,6 +6,7 @@
 //     library/library.json        folders to scan, virtual libraries
 //     library/books/<id>.json     the cards; library/removed/ has the cards of removed books
 //     files/<author>/<name>       the books, if the user wants them, and <name>.opf with the facts that were next to them
+//     library/dictionaries/       the dictionaries, if the books are there too
 //
 // What another library holds is only read.
 #pragma once
@@ -30,6 +31,7 @@ struct BackupResult {
     std::size_t files = 0;                  // of books
     std::vector<std::string> unread;        // files of cards that the disk does not give
     std::vector<std::string> missing;       // titles of the books whose files were not found
+    std::vector<std::string> dictionaries_left_out;     // too large for the archive, or the disk does not give them
 };
 // The file is complete and checked when this returns; until then an older file with its name stays as it was.
 // Nothing if the work was stopped. Throws LibraryError and DiskError.
@@ -56,6 +58,8 @@ public:
     // A book of the archive by its SHA-256. Nothing if it is not there or damaged.
     std::optional<FoundBook> book(const std::string& sha);
     std::int64_t files_size() const { return files_size_; }         // of the books, unpacked
+    const std::vector<std::string>& dictionaries() const { return dictionaries_; }      // names of their files
+    std::string read_dictionary(const std::string& name);
 
 private:
     void open_archive(const Path& file);
@@ -72,6 +76,13 @@ private:
     bool with_files_ = false;
     std::map<std::string, std::string> files_;                      // SHA-256 -> member
     std::int64_t files_size_ = 0;
+    std::vector<std::string> dictionaries_;
+};
+
+// Dictionaries that came with the cards. Those that are here already stay as they are.
+struct TakenDictionaries {
+    std::size_t fresh = 0;
+    std::vector<std::string> failed;        // damaged there, or there is no place for them here
 };
 
 struct ImportResult {
@@ -79,6 +90,7 @@ struct ImportResult {
     std::size_t removed = 0;                // books that the user has removed here: they stay removed
     std::size_t folders = 0, virtual_libraries = 0;
     std::size_t files = 0;                  // books taken out of the archive
+    TakenDictionaries dictionaries;
     std::vector<std::string> missing;       // titles of the books that have no file here
     std::vector<std::string> unread;        // cards that are damaged there
     Path saved;                             // the backup of the library as it was; empty if there was nothing in it
@@ -91,6 +103,7 @@ ImportResult import_cards(Library& library, OtherLibrary& other, const Watch& wa
 struct RestoreResult {
     Path saved;                             // the backup of the library as it was; empty if there was nothing in it
     std::size_t files = 0;                  // books taken out of the archive
+    TakenDictionaries dictionaries;
     std::vector<std::string> missing;       // titles of the books that have no file here
 };
 // Puts the other library in the place of this one. All the rows are gone after it. Until the end nothing is changed;

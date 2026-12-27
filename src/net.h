@@ -42,7 +42,8 @@ public:
     Net(const Net&) = delete;
     Net& operator=(const Net&) = delete;
 
-    // Threads may call it at the same time. Throws NetError, and Stopped soon after stop becomes true.
+    // Threads may call it at the same time. Throws NetError, and Stopped soon after stop becomes true. progress is for a
+    // file, which has to arrive as it is, whatever the site says about its compression.
     virtual std::string get(const std::string& url, const std::atomic<bool>& stop, std::size_t max = max_answer,
                             const Progress& progress = {}) const = 0;
     Json json(const std::string& url, const Parameters& parameters, const std::atomic<bool>& stop) const;

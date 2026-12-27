@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "ai.h"
 #include "app.h"
 #include "card_window.h"
 #include "text.h"
@@ -174,6 +175,7 @@ BookPanel::Parts BookPanel::parts(const Json& card, const Row& row, int w, int h
         }
         if (!values.empty()) append(out.body, flow(values, w));
     }
+    if (const auto values = links(card, "ai"); !values.empty()) append(out.body, field("ai", values));
     if (row.notes > 0) append(out.body, paragraphs(filled(tr("Notes: %d"), {row.notes}), w, Role::dim));
     for (const auto& [title, name] : {std::pair{tr("Annotation"), "annotation"}, {tr("Comment on the book"), "note"}}) {
         const std::string text = card_text(card, name);
@@ -181,6 +183,11 @@ BookPanel::Parts BookPanel::parts(const Json& card, const Row& row, int w, int h
         out.body.emplace_back();
         append(out.body, paragraphs(title, w, Role::section));
         append(out.body, paragraphs(text, w));
+    }
+    if (const Json a = assessment_of(card); a.contains("verdict")) {
+        out.body.emplace_back();
+        append(out.body, paragraphs(tr("AI opinion"), w, Role::section));
+        append(out.body, paragraphs(printable(a["verdict"].get<std::string>()), w));
     }
     for (const char* name : {"genres", "tags"}) {
         const auto values = links(card, name);

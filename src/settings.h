@@ -23,6 +23,7 @@ struct Settings {
     std::string highlight = "yellow";
     bool online = false;            // the user knows what is sent to the sources of facts
     std::vector<std::string> sources_off = {};
+    std::vector<std::string> dictionaries_off = {};
     std::string google_key;         // of the user, for Google Books
 
     // A file that is damaged or missing gives the usual settings.

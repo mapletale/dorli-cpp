@@ -3,11 +3,20 @@
 //     {"do": "get", "url": address, "max": bytes, "seconds": then it is stopped}     from the internet
 //     {"do": "search", "query": {...}, "key": of Google Books, "answers": {source: JSON}}
 //     {"do": "details", "source": name, "facts": found by the source, "answer": JSON}
+//     {"do": "add", "folder": of the dictionaries, "file": path}                     a dictionary
+//     {"do": "look_up", "file": of the dictionary, "words": [...], "lang": of the book}
+//     {"do": "forms", "words": [...]}                                                dictionary forms in three languages
+//     {"do": "plain", "text": article, "kind": letter of StarDict}
+//     {"do": "request", "cards": [...], "lang": of the interface}                    a request for an AI
+//     {"do": "answers", "text": answer of an AI, "card": of a book}                  what is read in it
 #include <chrono>
 #include <iostream>
 #include <thread>
 
+#include "ai.h"
+#include "dictionaries.h"
 #include "sources.h"
+#include "wordforms.h"
 
 using namespace dorli;
 
@@ -64,10 +73,69 @@ Json get(const Json& task) {
     return out;
 }
 
+Json texts(const std::vector<Text>& words) {
+    Json out = Json::array();
+    for (const Text& w : words) out.push_back(to_utf8(w));
+    return out;
+}
+
 Json run(const Json& task) {
-    if (task["do"] == "get") return get(task);
+    const std::string what = task["do"];
+    if (what == "get") return get(task);
+    if (what == "add") {
+        try {
+            Disk disk;
+            const Dictionary d = add_dictionary(disk, path_of(task["folder"].get<std::string>()), path_of(task["file"].get<std::string>()));
+            return {{"file", utf8_of(d.file)}, {"id", d.id}, {"name", d.name}, {"about", d.about}, {"source", d.source}, {"target", d.target}, {"words", d.words}};
+        } catch (const DictError& e) {
+            return {{"error", e.what()}};
+        }
+    }
+    if (what == "look_up") {
+        const Dictionary d(path_of(task["file"].get<std::string>()));
+        Json out = Json::array();
+        for (const std::string word : task["words"]) {
+            Json found = Json::array();
+            for (const Article& a : d.look_up(word, task["lang"].get<std::string>())) found.push_back({a.word, a.text});
+            out.push_back({found, d.similar(word)});
+        }
+        return out;
+    }
+    if (what == "forms") {
+        Json out = Json::array();
+        for (const std::string word : task["words"]) {
+            const Text key = word_key(from_utf8(word));
+            out.push_back({to_utf8(key), texts(irregular_forms(key)), texts(base_forms(key, "en")), texts(base_forms(key, "ru")), texts(base_forms(key, "fr"))});
+        }
+        return out;
+    }
+    if (what == "request") return ai_request(task["cards"].get<std::vector<Json>>(), task["lang"].get<std::string>());
+    if (what == "answers") {
+        Json out = {{"looks", looks_like_answer(task["text"])}};
+        try {
+            const AiAnswers found = ai_answers(task["text"]);
+            const Json card = task["card"];
+            Json books = Json::array();
+            for (const Json& raw : found.books) {
+                Json a = new_assessment(raw);
+                Json offers = Json::array();
+                for (const auto& [field, value] : ai_offers(card, a)) offers.push_back({field, value});
+                const std::string brief = short_opinion(a);
+                a.erase("date");
+                opinion_text(a);
+                for (const int width : {8, 30, 80}) opinion_lines(a, width);
+                books.push_back({{"assessment", a}, {"short", brief}, {"offers", offers}, {"name", answer_name(raw)}, {"about", answer_is_about(raw, card)}});
+            }
+            out["cut"] = found.cut;
+            out["books"] = books;
+        } catch (const NoAnswer& e) {
+            out["error"] = e.what();
+        }
+        return out;
+    }
+    if (what == "plain") return plain_article(from_utf8(task["text"].get<std::string>()), from_utf8(task["kind"].get<std::string>()).at(0));
     Answers net;
-    if (task["do"] == "details") {
+    if (what == "details") {
         net.answers = {{"http", task["answer"]}};
         Facts facts;
         facts.source = task["source"];

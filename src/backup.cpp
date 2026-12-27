@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <set>
 
+#include "dictionaries.h"
 #include "sha256.h"
 #include "times.h"
 #include "translation.h"
@@ -13,7 +14,14 @@ namespace {
 
 constexpr int backup_version = 1;
 constexpr const char *head_name = "dorlib-backup.json", *library_name = "library/library.json";
+constexpr const char *dictionaries_name = "library/dictionaries/", *dictionary_end = ".sqlite";
 constexpr std::size_t max_json = std::size_t{64} << 20;
+
+// Only a plain name: it becomes a file here.
+bool is_dictionary_name(const std::string& name) {
+    return name.ends_with(dictionary_end) && name.size() > std::string_view(dictionary_end).size() && !name.starts_with(".") &&
+           std::none_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < 32 || std::string_view("/\\:*?\"<>|").find(c) != std::string_view::npos; });
+}
 
 LibraryError damaged(const std::string& what) { return LibraryError("damaged file: " + what); }
 
@@ -95,9 +103,26 @@ std::optional<BackupResult> back_up(Library& library, const Path& file, const Wa
     std::vector<std::pair<std::string, bool>> all;          // the id, is the book removed
     for (const std::string& id : cards.ids()) all.emplace_back(id, false);
     for (const std::string& id : cards.removed_ids()) all.emplace_back(id, true);
-    // Counted in bytes of the books and 4 KB for a card; everything is written and read back.
+    const Path dictionary_folder = cards.root() / "dictionaries";
+    std::vector<std::pair<std::string, std::size_t>> dictionaries;      // names and sizes
+    for (const Path& p : with_files ? list_files(dictionary_folder) : std::vector<Path>()) {
+        const std::string name = utf8_of(p);
+        if (!is_dictionary_name(name)) continue;
+        try {
+            const auto size = static_cast<std::size_t>(file_stamp(dictionary_folder / p).size);
+            if (size <= Zip::max_unpacked) {
+                dictionaries.emplace_back(name, size);
+                continue;
+            }
+        } catch (const DiskError&) {
+        }
+        result.dictionaries_left_out.push_back(name);
+    }
+    // Counted in bytes of the books and dictionaries and 4 KB for a card; everything is written and read back.
     constexpr std::size_t card_size = 4096;
-    const std::size_t half = std::max<std::size_t>(1, all.size() * card_size + (with_files ? static_cast<std::size_t>(library.total_size(cards.ids())) : 0));
+    std::size_t half = all.size() * card_size + (with_files ? static_cast<std::size_t>(library.total_size(cards.ids())) : 0);
+    for (const auto& [name, size] : dictionaries) half += size;
+    half = std::max<std::size_t>(1, half);
     std::size_t done = 0;
     const auto next = [&](std::size_t from) { return goes_on(watch, std::min(from + std::min(done, half), 2 * half), 2 * half); };
 
@@ -157,6 +182,18 @@ std::optional<BackupResult> back_up(Library& library, const Path& file, const Wa
             if (!removed) ++result.books;
             if (!with_files) continue;
             if (const auto card = removed ? cards.get_removed(id) : cards.get(id)) add_books(card->data, removed);
+        }
+        for (const auto& [name, size] : dictionaries) {
+            if (stopped = stopped || !next(0); stopped) break;
+            done += size;
+            std::string data;
+            try {
+                data = read_file(dictionary_folder / path_of(name));
+            } catch (const DiskError&) {
+                result.dictionaries_left_out.push_back(name);
+                continue;
+            }
+            zip.add(dictionaries_name + name, data);
         }
         if (!stopped) {
             zip.add(head_name, dump_json({{"dorlib_backup", backup_version},
@@ -255,6 +292,10 @@ void OtherLibrary::open_archive(const Path& file) {
         }
         if (!removed) books_ = items_.size();
     }
+    const std::string begin = dictionaries_name;
+    for (auto i = members_.lower_bound(begin); i != members_.end() && i->first.starts_with(begin); ++i) {
+        if (const std::string name = i->first.substr(begin.size()); is_dictionary_name(name)) dictionaries_.push_back(name);
+    }
 }
 
 void OtherLibrary::open_folder(const Path& folder) {
@@ -266,6 +307,18 @@ void OtherLibrary::open_folder(const Path& folder) {
             if (name.extension() == ".json" && is_id(id)) items_.push_back({id, removed});
         }
         if (!removed) books_ = items_.size();
+    }
+    for (const Path& p : list_files(folder / "dictionaries")) {
+        if (const std::string name = utf8_of(p); is_dictionary_name(name)) dictionaries_.push_back(name);
+    }
+}
+
+std::string OtherLibrary::read_dictionary(const std::string& name) {
+    if (!zip_) return read_file(folder_ / "dictionaries" / path_of(name));
+    try {
+        return zip_->read_item(members_.at(dictionaries_name + name));
+    } catch (const ZipError& e) {
+        throw damaged(e.what());
     }
 }
 
@@ -364,6 +417,34 @@ private:
     BookSource source_;
 };
 
+// They can be added again at any time, so nothing that is wrong with them stops the rest.
+TakenDictionaries take_dictionaries(Library& library, OtherLibrary& other) {
+    TakenDictionaries out;
+    const Path folder = library.cards().root() / "dictionaries";
+    std::set<std::string> here;
+    for (const Path& p : list_files(folder)) here.insert(fold(utf8_of(p)));
+    for (const std::string& name : other.dictionaries()) {
+        if (!here.insert(fold(name)).second) continue;
+        Disk& disk = library.disk();
+        const Path part = folder / path_of(name + ".tmp");
+        try {
+            disk.make_dirs(folder);
+            disk.write(part, other.read_dictionary(name), true);
+            const Dictionary check(part);
+            disk.replace(part, folder / path_of(name));
+            disk.sync_dir(folder);
+            ++out.fresh;
+        } catch (const std::runtime_error&) {
+            out.failed.push_back(name);
+            try {
+                disk.remove(part);
+            } catch (const DiskError&) {        // the first error is the one that counts
+            }
+        }
+    }
+    return out;
+}
+
 // Folders of this computer and saved searches that are not here yet.
 void take_settings(Library& library, const Json& other, ImportResult& result) {
     const auto text = [](const Json& data, const char* key) {
@@ -457,6 +538,7 @@ ImportResult import_cards(Library& library, OtherLibrary& other, const Watch& wa
         throw;
     }
     finish();
+    if (result.whole) result.dictionaries = take_dictionaries(library, other);
     return result;
 }
 
@@ -528,6 +610,7 @@ std::optional<RestoreResult> restore_cards(Library& library, OtherLibrary& other
     library.finish_restore();               // after an error the folder may hold the cards of before: it stays
     result.saved = *saved;
     result.files = unpacking.written.size();
+    result.dictionaries = take_dictionaries(library, other);
     return result;
 }
 

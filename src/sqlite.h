@@ -51,8 +51,12 @@ private:
 
 class Database {
 public:
-    // Only this program uses the file while it is open.
-    explicit Database(const Path& path);
+    enum class Use {
+        alone,              // only this program uses the file while it is open
+        reading,            // the file is there and does not change
+        making,             // a new file; if anything goes wrong, it is thrown away
+    };
+    explicit Database(const Path& path, Use use = Use::alone);
 
     void execute(const std::string& sql);           // one or several statements without values
     // sql is prepared once. Only one Query of the same text may live at a time.

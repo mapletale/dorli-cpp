@@ -4,7 +4,8 @@ A book library and reader for the terminal: the C++ version of
 [Dornix Library](https://github.com/mapletale/dornix-library). Linux, macOS and Windows.
 
 Books are found in folders, listed, searched, tagged and read, with highlights, comments and bookmarks. All of it works
-offline. The cards of the books have the same format as those of Dornix Library.
+offline; the internet is used only by the commands that need it. The cards of the books have the same format as those of
+Dornix Library.
 
 ```sh
 dorli                                                       # the library
@@ -24,6 +25,7 @@ Type to filter the list: words, `"phrases"`, `author:tolstoy`, `year:1860..1870`
 | F8 | remove from the library; the file stays, and the book can be restored |
 | Ins, Ctrl+A | mark books: the card, status, rating and tags then change in all of them |
 | Ctrl+T, Ctrl+L | tags, virtual libraries |
+| Ctrl+D | facts about the book from the internet |
 | Ctrl+N | notes of the book; List, Notes of all the books |
 | Tab | to the panels at the sides of the list |
 | Alt+X | exit |
@@ -71,6 +73,12 @@ from is only read.
 An import keeps what is here: other cards fill the empty fields, and notes and tags of both sides stay. It can be
 repeated at any time, and then takes only what is new. A restore makes the library the same as the backup. Before both, the
 present library is saved to `backups` in the folder with the data.
+
+## Facts from the internet
+
+Ctrl+D asks Open Library and FantLab, and Google Books if you give a free key to it, about the book or about all the
+marked books. You see the old and the new value of every field and choose what to save. The title, the author and the ISBN
+are sent, nothing else, and only by this command. The sources are switched on and off in the menu Library.
 
 ## Books and data
 
@@ -136,7 +144,7 @@ On Debian and Ubuntu it can be built without vcpkg:
 
 ```sh
 sudo apt install cmake ninja-build g++ pkg-config libutf8proc-dev nlohmann-json3-dev catch2 \
-  libexpat1-dev libzip-dev libpcre2-dev libsqlite3-dev zlib1g-dev
+  libexpat1-dev libzip-dev libpcre2-dev libsqlite3-dev zlib1g-dev libcurl4-openssl-dev liblzma-dev libbz2-dev
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```

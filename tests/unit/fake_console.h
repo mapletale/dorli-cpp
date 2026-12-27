@@ -1,9 +1,11 @@
 // A terminal and a desktop for tests of the windows: the keys come from a list, the picture is kept.
 #pragma once
 
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <string>
+#include <thread>
 
 #include "app.h"
 #include "text.h"
@@ -22,7 +24,8 @@ struct FakeConsole : dorli::Console {
     // When the list ends, the terminal is closed. While the program works, only the key "Stop" is given to it: it is Esc.
     std::optional<dorli::Event> read(int timeout) override {
         if (look) look(events.size());
-        if (timeout == 0) {
+        if (timeout == 0 || timeout == 100) {       // see Ui::wait()
+            if (timeout) std::this_thread::sleep_for(std::chrono::milliseconds(1));
             if (events.empty() || !events.front().is("Stop")) return std::nullopt;
             events.pop_front();
             return dorli::Event::key("Esc");

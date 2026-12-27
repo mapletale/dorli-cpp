@@ -40,6 +40,13 @@ Ctrl+L           virtual libraries: searches saved as libraries
 Ctrl+B, Ctrl+E   show or hide the panel with tags, the panel of the book
 Library, Tags of the library   rename, join and delete tags
 
+## Facts about books
+The facts come from the book file and from metadata.opf (calibre).
+Ctrl+D           find facts online for the book or the marked books;
+                 you choose what to save. Only the title, the author and
+                 the ISBN are sent, and only by this command.
+Library, Sources of facts   switch the sources on and off
+
 ## Adding books
 F2               scan the folders: only new and changed files
 F3               add one book: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
@@ -127,6 +134,13 @@ Ctrl+L           виртуальные библиотеки: сохранённ
 Ctrl+B, Ctrl+E   показать или скрыть панель тегов, панель книги
 Библиотека, Теги библиотеки   переименовать, объединить, удалить
 
+## Сведения о книгах
+Сведения берутся из файла книги и из metadata.opf (calibre).
+Ctrl+D           найти сведения в сети для книги или отмеченных книг;
+                 вы выбираете, что сохранить. Отправляются только
+                 название, автор и ISBN и только этой командой.
+Библиотека, Источники сведений   включить и выключить
+
 ## Добавление книг
 F2               сканировать папки: только новые и изменённые файлы
 F3               добавить: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
@@ -213,6 +227,13 @@ Ctrl+T           étiquettes du livre ou de tous les livres marqués
 Ctrl+L           bibliothèques virtuelles : recherches enregistrées
 Ctrl+B, Ctrl+E   afficher ou cacher le panneau à gauche, celui du livre
 Bibliothèque, Étiquettes   renommer, réunir et supprimer
+
+## Informations sur les livres
+Elles viennent du fichier et de metadata.opf (calibre).
+Ctrl+D           chercher en ligne pour le livre ou les livres marqués ;
+                 vous choisissez quoi garder. Seuls le titre, l'auteur
+                 et l'ISBN sont envoyés, par cette commande seulement.
+Bibliothèque, Sources d'informations   les activer, les désactiver
 
 ## Ajouter des livres
 F2               analyser les dossiers : fichiers nouveaux et modifiés

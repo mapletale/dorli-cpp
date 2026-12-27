@@ -11,7 +11,8 @@ import tarfile
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LIBRARIES = ["expat", "libzip", "nlohmann-json", "pcre2", "sqlite3", "utf8proc", "zlib"]
+LIBRARIES = ["bzip2", "expat", "liblzma", "libzip", "nlohmann-json", "pcre2", "sqlite3", "utf8proc", "zlib"]
+NOT_EVERYWHERE = ["curl", "openssl"]            # the system has its own
 
 
 def version():
@@ -36,7 +37,7 @@ def main():
     shutil.copy(args.program, folder)
     for file in ("README.md", "LICENSE", "THIRD_PARTY.md"):
         shutil.copy(ROOT / file, folder)
-    for library in LIBRARIES:
+    for library in LIBRARIES + [name for name in NOT_EVERYWHERE if (args.libraries / "share" / name / "copyright").exists()]:
         shutil.copy(args.libraries / "share" / library / "copyright", folder / "licenses" / (library + ".txt"))
     files = sorted(f for f in folder.rglob("*") if f.is_file())
     if args.program.suffix == ".exe":

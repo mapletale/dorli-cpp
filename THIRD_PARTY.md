@@ -4,6 +4,10 @@
 | --- | --- | --- |
 | [Expat](https://github.com/libexpat/libexpat) | XML inside books | MIT |
 | [libzip](https://libzip.org) | ZIP archives | BSD-3-Clause |
+| [libcurl](https://curl.se) | the internet; macOS has its own | curl (MIT-like) |
+| [OpenSSL](https://www.openssl.org) | safe connections, only in Linux | Apache-2.0 |
+| [XZ Utils](https://tukaani.org/xz/) (liblzma) | dictionaries in `.xz` | 0BSD |
+| [bzip2](https://sourceware.org/bzip2/) | dictionaries in `.bz2` | bzip2-1.0.6 |
 | [zlib](https://zlib.net) | compressed parts of PDF; used by libzip | Zlib |
 | [PCRE2](https://github.com/PCRE2Project/pcre2) | regular expressions | BSD-3-Clause with an exception |
 | [nlohmann/json](https://github.com/nlohmann/json) | cards in JSON | MIT |

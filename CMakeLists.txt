@@ -37,7 +37,9 @@ else()
 endif()
 
 find_package(nlohmann_json 3.11 CONFIG REQUIRED)
+find_package(CURL REQUIRED)
 find_package(EXPAT REQUIRED)
+find_package(Threads REQUIRED)
 find_package(SQLite3 REQUIRED)
 find_package(ZLIB REQUIRED)
 
@@ -108,8 +110,10 @@ add_library(dorli_core STATIC
   src/keeping_books.cpp
   src/layout.cpp
   src/library.cpp
+  src/net.cpp
   src/notes.cpp
   src/notes_list.cpp
+  src/online.cpp
   src/pages.cpp
   src/panels.cpp
   src/parsing.cpp
@@ -122,6 +126,7 @@ add_library(dorli_core STATIC
   src/search.cpp
   src/settings.cpp
   src/sha256.cpp
+  src/sources.cpp
   src/sqlite.cpp
   src/text.cpp
   src/themes.cpp
@@ -137,7 +142,7 @@ add_library(dorli_core STATIC
 target_include_directories(dorli_core PUBLIC src)
 target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}$<$<NOT:$<BOOL:${DORLI_RELEASE}>>:-dev>")
 target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json
-                      PRIVATE EXPAT::EXPAT SQLite::SQLite3 ZLIB::ZLIB ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
+                      PUBLIC Threads::Threads PRIVATE CURL::libcurl EXPAT::EXPAT SQLite::SQLite3 ZLIB::ZLIB ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
 
 add_executable(dorli src/main.cpp src/commands.cpp src/input_test.cpp)
 target_link_libraries(dorli PRIVATE dorli_core)
@@ -162,6 +167,7 @@ if(DORLI_TESTS)
     tests/unit/test_input_windows.cpp
     tests/unit/test_json.cpp
     tests/unit/test_library.cpp
+    tests/unit/test_online.cpp
     tests/unit/test_pages.cpp
     tests/unit/test_reader.cpp
     tests/unit/test_scan.cpp
@@ -177,6 +183,8 @@ if(DORLI_TESTS)
   target_link_libraries(notes_dump PRIVATE dorli_core)
   add_executable(library_dump tools/library_dump.cpp)
   target_link_libraries(library_dump PRIVATE dorli_core)
+  add_executable(online_dump tools/online_dump.cpp)
+  target_link_libraries(online_dump PRIVATE dorli_core)
 endif()
 
 if(DORLI_FUZZ)

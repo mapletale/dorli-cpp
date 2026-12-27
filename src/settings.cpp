@@ -21,6 +21,9 @@ void each(S& s, const Visit& visit) {
     visit("page_width", s.page_width);
     visit("pages", s.pages);
     visit("highlight", s.highlight);
+    visit("online", s.online);
+    visit("sources_off", s.sources_off);
+    visit("google_key", s.google_key);
 }
 
 void take(const Json& value, std::string& to) {
@@ -31,6 +34,13 @@ void take(const Json& value, bool& to) {
 }
 void take(const Json& value, int& to) {
     if (value.is_number_integer()) to = value;
+}
+void take(const Json& value, std::vector<std::string>& to) {
+    if (!value.is_array()) return;
+    to.clear();
+    for (const Json& v : value) {
+        if (v.is_string()) to.push_back(v);
+    }
 }
 
 }  // namespace

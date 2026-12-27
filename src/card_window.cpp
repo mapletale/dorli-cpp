@@ -24,19 +24,6 @@ const std::vector<std::string> own = {"status", "rating", "tags", "note"};
 constexpr std::size_t shown_titles = 100;
 constexpr int two_columns = 90;             // the width of the window from which there are two
 
-bool is_list(const std::string& field) { return field == "authors" || field == "genres" || field == "tags"; }
-
-std::string value_text(const Json& card, const std::string& field) {
-    if (is_list(field)) {
-        std::string out;
-        for (const std::string& v : card_list(card, field)) out += (out.empty() ? "" : "; ") + v;
-        return out;
-    }
-    if (field == "rating") return stars(card["rating"].get<int>());
-    const std::string text = card_text(card, field);
-    return field == "status" ? status_name(text) : text;
-}
-
 std::string one_line(std::string_view text) { return to_utf8(join(split_words(from_utf8(text)), U" ")); }
 
 std::vector<std::string> split_list(std::string_view text) {
@@ -57,6 +44,19 @@ std::string short_size(std::int64_t bytes) {
 
 }  // namespace
 
+bool is_list_field(const std::string& field) { return field == "authors" || field == "genres" || field == "tags"; }
+
+std::string field_text(const Json& card, const std::string& field) {
+    if (is_list_field(field)) {
+        std::string out;
+        for (const std::string& v : card_list(card, field)) out += (out.empty() ? "" : "; ") + v;
+        return out;
+    }
+    if (field == "rating") return stars(card["rating"].get<int>());
+    const std::string text = card_text(card, field);
+    return field == "status" ? status_name(text) : text;
+}
+
 std::string field_title(const std::string& field) {
     for (const auto& [name, title] : titles_of_fields) {
         if (name == field) return tr(title);
@@ -76,7 +76,7 @@ bool CardWindow::load() {
         if (fresh.titles.size() < shown_titles) fresh.titles.push_back(printable(card_text(*card, "title")));
         for (const auto& item : titles_of_fields) {
             const std::string& field = item.first;
-            const std::string text = value_text(*card, field);
+            const std::string text = field_text(*card, field);
             const auto [at, first] = fresh.values.try_emplace(field, text);
             if (!first && at->second && *at->second != text) at->second.reset();
         }
@@ -109,6 +109,9 @@ std::string CardWindow::run() {
             app_.show_help();
         } else if ((e.is("F5") || hot_matches(e, "c")) && shown_.count == 1) {
             app_.show_cover(ids_.front());
+        } else if (e.is("C-d")) {
+            app_.find_online(ids_);
+            load();
         } else if (e.is("F6") || e.is("F7")) {
             edit(e.is("F6") ? "status" : "rating");
         } else if (hot_matches(e, "f")) {
@@ -262,7 +265,7 @@ void CardWindow::edit(const std::string& field) {
             save(field, to_utf8(strip(from_utf8(text))));
         });
     } else {
-        const bool list = is_list(field);
+        const bool list = is_list_field(field);
         app_.ui.form(
             label, {{list ? filled(tr("%s (separate with a semicolon):"), {label}) : label + ":", shown_.values[field].value_or("")}}, 66,
             [&](const std::vector<std::string>& text) {
@@ -373,7 +376,7 @@ std::vector<CardWindow::Column> CardWindow::columns(int w) const {
         if (more > 0) append(files, paragraphs(filled(tr("and %d more"), {more}), first - 4, Role::dim));
     }
     const auto& text = shown_.values.at("annotation");
-    Lines about = text && text->empty() ? paragraphs(tr("Enter - write it"), second - 4, Role::dim) : value_lines("annotation", second - 4);
+    Lines about = text && text->empty() ? paragraphs(tr("Enter - write it, Ctrl+D - look for it online"), second - 4, Role::dim) : value_lines("annotation", second - 4);
     Rows annotation = box((shown_.edited.contains("annotation") ? "* " : "") + field_title("annotation"), about, second, {"annotation"}, true);
     Rows last = box(shown_.count == 1 ? tr("File") : tr("Books"), files, first, {});
     if (two) {
@@ -438,6 +441,7 @@ void CardWindow::draw_keys(int y) {
     };
     std::vector<Hint> hints = {{"Esc", tr("Back"), "Esc"}, {"Enter", tr("Edit"), "Enter"}, {"F", tr("Filter"), "f"}};
     if (shown_.count == 1) hints.push_back({"F5", tr("Cover"), "F5"});
+    hints.push_back({"Ctrl+D", tr("Look online"), "C-d"});
     hints.push_back({"F6", tr("Status"), "F6"});
     hints.push_back({"F7", tr("Rating"), "F7"});
     hints.push_back({"Del", tr("As in the file"), "Del"});

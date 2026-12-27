@@ -1,4 +1,5 @@
 #include "backup.h"
+#include "dictionaries.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -644,4 +645,57 @@ TEST_CASE("large files are packed when it helps") {
     Zip zip(whole);
     CHECK(zip.read(U"noise") == noise);
     CHECK(zip.read(U"text") == text);
+}
+
+TEST_CASE("dictionaries go with a full backup") {
+    Program p;
+    write_library(p);
+    const Path folder = p.data / "dictionaries", there = p.t.path / "other";
+    std::string dictionary;
+    {
+        put(p.t.path / "eng-rus.dsl", "#NAME \"Мой\"\n#INDEX_LANGUAGE \"English\"\n#CONTENTS_LANGUAGE \"Russian\"\n\ncat\n\tкот\n");
+        dictionary = utf8_of(add_dictionary(p.disk, folder, p.t.path / "eng-rus.dsl").file.filename());
+    }
+    put(folder / "bad.sqlite", "not a dictionary");
+    put(folder / "new.sqlite.tmp", "unfinished");
+    const Path file = p.t.path / "full.zip", cards = p.t.path / "cards.zip";
+    Library library(p.disk, p.data);
+    REQUIRE(back_up(library, file, {}, true)->dictionaries_left_out.empty());
+    REQUIRE(back_up(library, cards));
+    Library mine(p.disk, there);
+    CHECK(OtherLibrary(cards, mine).dictionaries().empty());
+    OtherLibrary other(file, mine);
+    REQUIRE(other.dictionaries().size() == 2);
+    const bool replace = GENERATE(true, false);
+    const auto take = [&] { return replace ? restore_cards(mine, other)->dictionaries : import_cards(mine, other).dictionaries; };
+    const auto first = take();
+    CHECK(first.fresh == 1);
+    CHECK(first.failed == std::vector<std::string>{"bad.sqlite"});
+    const auto found = dictionaries_in(there / "dictionaries");
+    REQUIRE(found.good.size() == 1);
+    CHECK(found.bad.empty());
+    CHECK(found.good[0].look_up("cats").at(0).text == "кот");
+    CHECK(tree(there / "dictionaries").size() == 1);
+
+    put(there / "dictionaries" / path_of(dictionary), "mine");
+    CHECK(take().fresh == 0);
+    CHECK(read_file(there / "dictionaries" / path_of(dictionary)) == "mine");
+}
+
+TEST_CASE("names of dictionaries in a backup cannot lead out of their folder") {
+    Program p;
+    write_library(p);
+    const Path file = p.t.path / "full.zip";
+    Library library(p.disk, p.data);
+    back_up(library, file);
+    std::vector<ZipFile> files;
+    {
+        Zip zip(Zip::OnDisk{file});
+        for (const auto& i : zip.items()) files.push_back({i.member, zip.read_item(i)});
+    }
+    for (const char* name : {"../../evil.sqlite", "a/b.sqlite", "..\\evil.sqlite", "C:evil.sqlite", ".sqlite", "good.sqlite"}) {
+        files.push_back({std::string("library/dictionaries/") + name, "x"});
+    }
+    put(file, make_zip(files));
+    CHECK(OtherLibrary(file, library).dictionaries() == std::vector<std::string>{"good.sqlite"});
 }

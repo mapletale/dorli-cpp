@@ -40,13 +40,20 @@ void App::show_without_file(const std::vector<std::string>& titles) {
     ui.view_text(filled(tr("Books without a file: %d"), {titles.size()}), text);
 }
 
+void App::show_dictionaries_left(const std::vector<std::string>& names) {
+    if (names.empty()) return;
+    std::string text;
+    for (const std::string& name : names) text += printable(name) + "\n";
+    ui.view_text(filled(tr("Dictionaries that were not copied: %d"), {names.size()}), text);
+}
+
 void App::cmd_backup() {
     const std::string title = tr("Back up the library");
     if (library.rows().empty() && library.cards().removed_ids().empty()) return ui.message(title, tr("The library is empty."));
     const std::int64_t size = library.total_size(library.cards().ids());
     const int what = ui.ask(title,
                             filled(tr("One ZIP file with all the cards: tags, notes, highlights, places in books, virtual libraries; and the "
-                                      "books themselves, if you want.\n\nBooks: %d, %s"),
+                                      "books themselves with the dictionaries, if you want.\n\nBooks: %d, %s"),
                                    {library.rows().size(), size_text(size)}),
                             {to_translate("&With the books"), to_translate("Without the &books"), to_translate("&Cancel")});
     if (what != 0 && what != 1) return;
@@ -67,6 +74,7 @@ void App::cmd_backup() {
     ui.message(title, text);
     show_without_file(result->missing);
     show_unread(result->unread);
+    show_dictionaries_left(result->dictionaries_left_out);
 }
 
 void App::cmd_import() {
@@ -126,10 +134,12 @@ void App::cmd_import() {
         if (!done) return say(tr("The library is as it was"));
         text = filled(tr("Books: %d"), {library.rows().size()});
         if (done->files > 0) text += "\n" + filled(tr("Taken out of the archive: %d"), {done->files});
+        if (done->dictionaries.fresh > 0) text += "\n" + filled(tr("New dictionaries: %d"), {done->dictionaries.fresh});
         if (!done->saved.empty()) text += "\n\n" + tr("The library as it was is saved here:") + "\n" + printable(utf8_of(done->saved));
         ui.message(title, text);
         show_without_file(done->missing);
         show_unread(library.broken());
+        show_dictionaries_left(done->dictionaries.failed);
         return;
     }
     if (!books.empty() && !has_space(title, books, other.files_size())) return;
@@ -142,12 +152,14 @@ void App::cmd_import() {
     if (result.same > 0) text += "\n" + filled(tr("Nothing new in the cards: %d"), {result.same});
     if (result.removed > 0) text += "\n" + filled(tr("Stay among the removed books: %d"), {result.removed});
     if (result.files > 0) text += "\n" + filled(tr("Taken out of the archive: %d"), {result.files});
+    if (result.dictionaries.fresh > 0) text += "\n" + filled(tr("New dictionaries: %d"), {result.dictionaries.fresh});
     if (result.folders > 0) text += "\n" + filled(tr("Folders to scan: %d"), {result.folders});
     if (result.virtual_libraries > 0) text += "\n" + filled(tr("Virtual libraries: %d"), {result.virtual_libraries});
     if (!result.saved.empty()) text += "\n\n" + tr("The library as it was is saved here:") + "\n" + printable(utf8_of(result.saved));
     ui.message(title, text);
     show_without_file(result.missing);
     show_unread(result.unread);
+    show_dictionaries_left(result.dictionaries.failed);
 }
 
 }  // namespace dorli

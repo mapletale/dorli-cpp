@@ -68,8 +68,8 @@ dorli --restore cards.zip                                   # puts the backup in
 The same is in the menu Library. A backup has the cards with notes, tags and places in the books, and, if you want, the
 books. Every file of a backup is read again and checked before the backup is called ready. Books of a backup that are not
 on this computer go to the book folder; those that are here are not written again. Both programs read the backups of each
-other; what is only in the backup of Dornix Library, such as dictionaries, is left in it. The library that cards are taken
-from is only read.
+other, with the dictionaries, which go with the books. Plugins and settings in a backup of Dornix Library are left in it.
+The library that cards are taken from is only read.
 
 An import keeps what is here: other cards fill the empty fields, and notes and tags of both sides stay. It can be
 repeated at any time, and then takes only what is new. A restore makes the library the same as the backup. Before both, the

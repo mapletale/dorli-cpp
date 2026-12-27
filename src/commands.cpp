@@ -102,12 +102,22 @@ int find_command(const std::string& query) {
     return 0;
 }
 
+namespace {
+
+void report_dictionaries(std::size_t fresh, const std::vector<std::string>& failed) {
+    for (const std::string& name : failed) std::cerr << name << ": the dictionary was not copied\n";
+    if (fresh > 0) std::cout << "New dictionaries: " << fresh << "\n";
+}
+
+}  // namespace
+
 int backup_command(const std::string& file, bool with_books) {
     Disk disk;
     Library library(disk, data_dir());
     const auto result = back_up(library, full_path(path_of(file)), {}, with_books);
     for (const std::string& name : result->unread) std::cerr << shown_path(name) << ": the card cannot be read\n";
     for (const std::string& title : result->missing) std::cerr << title << ": the file of the book is missing\n";
+    report_dictionaries(0, result->dictionaries_left_out);
     if (with_books) std::cout << "Files of books: " << result->files << "\n";
     std::cout << "Books: " << result->books << ", written and checked: " << shown_path(file) << "\n";
     return result->unread.empty() ? 0 : 1;
@@ -137,6 +147,7 @@ int import_command(const std::string& path) {
     std::cout << "New: " << result.fresh << ", joined with the cards here: " << result.changed << ", the same: " << result.same
               << ", removed here before: " << result.removed << ", damaged: " << result.unread.size() << "\n";
     report_files(result.files, result.missing, library);
+    report_dictionaries(result.dictionaries.fresh, result.dictionaries.failed);
     if (!result.saved.empty()) std::cout << "The library as it was: " << shown_path(utf8_of(result.saved)) << "\n";
     return result.unread.empty() ? 0 : 1;
 }
@@ -148,6 +159,7 @@ int restore_command(const std::string& path) {
     const RestoreResult result = *restore_cards(library, other, {}, folder_for(library, other));
     std::cout << "Books: " << library.rows().size() << "\n";
     report_files(result.files, result.missing, library);
+    report_dictionaries(result.dictionaries.fresh, result.dictionaries.failed);
     if (!result.saved.empty()) std::cout << "The library as it was: " << shown_path(utf8_of(result.saved)) << "\n";
     return 0;
 }

@@ -129,6 +129,7 @@ private:
     // The same with the name of what is being done.
     std::function<bool(const std::string&, std::size_t, std::size_t)> steps(const std::string& title, const std::string& question);
     void show_without_file(const std::vector<std::string>& titles);
+    void show_dictionaries_left(const std::vector<std::string>& names);
     void show_unread(const std::vector<std::string>& names);
     void cmd_backup();
     void cmd_import();

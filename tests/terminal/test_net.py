@@ -104,4 +104,6 @@ def test_only_https(site):
 
 @pytest.mark.skipif(not os.environ.get("GITHUB_ACTIONS"), reason="needs the internet")
 def test_the_certificates_of_the_system():
-    assert "size" in get("https://api.github.com/zen")
+    got = get("https://api.github.com/zen")
+    # The site may refuse the build servers: it says so after the certificate was checked.
+    assert "size" in got or got["error"] in ("HTTP 403", "too many requests, try again later"), got

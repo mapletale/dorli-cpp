@@ -9,10 +9,7 @@
     {
       "name": "curl",
       "default-features": false,
-      "features": [
-        { "name": "openssl", "platform": "linux" },
-        { "name": "sspi", "platform": "windows" }
-      ],
+      "features": ["ssl"],
       "platform": "!osx"
     },
     "expat",

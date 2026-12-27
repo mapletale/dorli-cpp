@@ -37,9 +37,11 @@ else()
 endif()
 
 find_package(nlohmann_json 3.11 CONFIG REQUIRED)
+find_package(BZip2 REQUIRED)
 find_package(CURL REQUIRED)
 find_package(EXPAT REQUIRED)
 find_package(Threads REQUIRED)
+find_package(LibLZMA REQUIRED)
 find_package(SQLite3 REQUIRED)
 find_package(ZLIB REQUIRED)
 
@@ -94,6 +96,8 @@ add_library(dorli_core STATIC
   src/card_window.cpp
   src/cards.cpp
   src/disk.cpp
+  src/compressed.cpp
+  src/dictionaries.cpp
   src/dlbook.cpp
   src/drafts.cpp
   src/editor.cpp
@@ -126,15 +130,18 @@ add_library(dorli_core STATIC
   src/search.cpp
   src/settings.cpp
   src/sha256.cpp
+  src/sha512.cpp
   src/sources.cpp
   src/sqlite.cpp
   src/text.cpp
   src/themes.cpp
   src/times.cpp
+  src/translate.cpp
   src/translation.cpp
   src/ui.cpp
   src/ui_files.cpp
   src/unicode.cpp
+  src/wordforms.cpp
   src/xml.cpp
   $<IF:$<PLATFORM_ID:Windows>,src/desktop_windows.cpp,src/desktop_posix.cpp>
   $<IF:$<PLATFORM_ID:Windows>,src/disk_windows.cpp,src/disk_posix.cpp>
@@ -142,7 +149,7 @@ add_library(dorli_core STATIC
 target_include_directories(dorli_core PUBLIC src)
 target_compile_definitions(dorli_core PUBLIC DORLI_VERSION="${PROJECT_VERSION}$<$<NOT:$<BOOL:${DORLI_RELEASE}>>:-dev>")
 target_link_libraries(dorli_core PUBLIC dorli_options nlohmann_json::nlohmann_json
-                      PUBLIC Threads::Threads PRIVATE CURL::libcurl EXPAT::EXPAT SQLite::SQLite3 ZLIB::ZLIB ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
+                      PUBLIC Threads::Threads PRIVATE BZip2::BZip2 CURL::libcurl EXPAT::EXPAT LibLZMA::LibLZMA SQLite::SQLite3 ZLIB::ZLIB ${DORLI_PCRE2} ${DORLI_UTF8PROC} ${DORLI_ZIP})
 
 add_executable(dorli src/main.cpp src/commands.cpp src/input_test.cpp)
 target_link_libraries(dorli PRIVATE dorli_core)
@@ -160,6 +167,7 @@ if(DORLI_TESTS)
     tests/unit/test_bookfolder.cpp
     tests/unit/test_books.cpp
     tests/unit/test_cards.cpp
+    tests/unit/test_dictionaries.cpp
     tests/unit/test_dlbook.cpp
     tests/unit/test_drafts.cpp
     tests/unit/test_editor.cpp

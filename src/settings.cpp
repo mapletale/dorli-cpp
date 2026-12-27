@@ -23,6 +23,7 @@ void each(S& s, const Visit& visit) {
     visit("highlight", s.highlight);
     visit("online", s.online);
     visit("sources_off", s.sources_off);
+    visit("dictionaries_off", s.dictionaries_off);
     visit("google_key", s.google_key);
 }
 

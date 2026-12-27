@@ -55,6 +55,9 @@ public:
     std::optional<int> ask_rating(int now);
     // Looks for facts about the books on the internet.
     void find_online(const std::vector<std::string>& ids);
+    // A file that the user chooses, in the folder of the last one.
+    std::optional<Path> ask_file(const std::string& title, const std::function<bool(const std::string&)>& accept);
+    Disk& disk() { return disk_; }
     void show_cover(const std::string& id);
     void open_card();
     void show_help();

@@ -321,6 +321,14 @@ Y, Ctrl+C                copy with the author and title, copy the text
 In the margin: > bookmark, * comment. Click a highlight to see its
 comment at the bottom of the screen.
 
+## Translating words
+T                        translate the word at the cursor or the chosen
+                         text; without the cursor - type any word
+T in the window          look up another word
+Library, Dictionaries    download free dictionaries of FreeDict, add
+                 your own: StarDict, DSL, dictd. They work offline.
+A form is found by its base word: went - go, mice - mouse.
+
 ## Lists of notes
 Ctrl+N                   notes of the selected book
 List, Notes of all the books      the same for the whole library
@@ -366,6 +374,14 @@ Y, Ctrl+C                копировать с автором и назван�
 На полях: > закладка, * комментарий. Щёлкните по выделению, и
 комментарий появится внизу экрана.
 
+## Перевод слов
+T                        перевести слово под курсором или выделенный
+                         текст; без курсора - набрать любое слово
+T в окне перевода        найти другое слово
+Библиотека, Словари      скачать бесплатные словари FreeDict,
+                 добавить свои: StarDict, DSL, dictd. Работают без сети.
+Форма слова находится по начальной: went - go, людей - человек.
+
 ## Списки заметок
 Ctrl+N                   заметки выбранной книги
 Список, Заметки всех книг         то же для всей библиотеки
@@ -410,6 +426,14 @@ Entrée                   ouvrir la note, ou le menu de tout cela
 Y, Ctrl+C                copier avec l'auteur et le titre, ou sans
 En marge : > signet, * commentaire. Cliquez sur un surlignage pour
 voir son commentaire en bas de l'écran.
+
+## Traduire des mots
+T                        traduire le mot sous le curseur ou la
+                         sélection ; sans curseur, taper un mot
+T dans la fenêtre        chercher un autre mot
+Bibliothèque, Dictionnaires   télécharger ceux de FreeDict, ajouter
+                 les vôtres : StarDict, DSL, dictd. Sans internet.
+Une forme mène au mot de base : went - go, chevaux - cheval.
 
 ## Listes de notes
 Ctrl+N                   notes du livre choisi

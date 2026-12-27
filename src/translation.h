@@ -15,6 +15,8 @@ const std::vector<std::pair<std::string, std::string>>& languages();
 // "en", "ru" or "fr"; anything else is English.
 void set_language(std::string_view code);
 std::string interface_language();
+// The language of the system, "ru", or an empty text.
+std::string system_language();
 
 // The text in the language of the interface. tests/test_translations.py looks for every tr("...") in the sources, so
 // the argument has to be a literal; texts that are kept in tables are marked with to_translate().

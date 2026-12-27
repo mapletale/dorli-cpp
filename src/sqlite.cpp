@@ -49,15 +49,17 @@ std::int64_t Query::number(int column) const { return sqlite3_column_int64(state
 
 double Query::real(int column) const { return sqlite3_column_double(statement_, column); }
 
-Database::Database(const Path& path) {
+Database::Database(const Path& path, Use use) {
     sqlite3* db = nullptr;
     const std::u8string name = path.u8string();
     const int result = sqlite3_open_v2(reinterpret_cast<const char*>(name.c_str()), &db,
-                                       SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
+                                       use == Use::reading ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
     db_ = std::shared_ptr<sqlite3>(db, sqlite3_close_v2);
     if (result != SQLITE_OK) fail();
+    if (use == Use::reading) return;
     // The library is locked by the program as a whole, so the file is never shared, not even on a network disk.
-    execute("PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL");
+    execute(use == Use::making ? "PRAGMA journal_mode = OFF; PRAGMA synchronous = FULL"
+                               : "PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL");
 }
 
 void Database::fail() const { fail_of(db_.get()); }

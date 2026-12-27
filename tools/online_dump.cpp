@@ -3,11 +3,17 @@
 //     {"do": "get", "url": address, "max": bytes, "seconds": then it is stopped}     from the internet
 //     {"do": "search", "query": {...}, "key": of Google Books, "answers": {source: JSON}}
 //     {"do": "details", "source": name, "facts": found by the source, "answer": JSON}
+//     {"do": "add", "folder": of the dictionaries, "file": path}                     a dictionary
+//     {"do": "look_up", "file": of the dictionary, "words": [...], "lang": of the book}
+//     {"do": "forms", "words": [...]}                                                dictionary forms in three languages
+//     {"do": "plain", "text": article, "kind": letter of StarDict}
 #include <chrono>
 #include <iostream>
 #include <thread>
 
+#include "dictionaries.h"
 #include "sources.h"
+#include "wordforms.h"
 
 using namespace dorli;
 
@@ -64,10 +70,45 @@ Json get(const Json& task) {
     return out;
 }
 
+Json texts(const std::vector<Text>& words) {
+    Json out = Json::array();
+    for (const Text& w : words) out.push_back(to_utf8(w));
+    return out;
+}
+
 Json run(const Json& task) {
-    if (task["do"] == "get") return get(task);
+    const std::string what = task["do"];
+    if (what == "get") return get(task);
+    if (what == "add") {
+        try {
+            Disk disk;
+            const Dictionary d = add_dictionary(disk, path_of(task["folder"].get<std::string>()), path_of(task["file"].get<std::string>()));
+            return {{"file", utf8_of(d.file)}, {"id", d.id}, {"name", d.name}, {"about", d.about}, {"source", d.source}, {"target", d.target}, {"words", d.words}};
+        } catch (const DictError& e) {
+            return {{"error", e.what()}};
+        }
+    }
+    if (what == "look_up") {
+        const Dictionary d(path_of(task["file"].get<std::string>()));
+        Json out = Json::array();
+        for (const std::string word : task["words"]) {
+            Json found = Json::array();
+            for (const Article& a : d.look_up(word, task["lang"].get<std::string>())) found.push_back({a.word, a.text});
+            out.push_back({found, d.similar(word)});
+        }
+        return out;
+    }
+    if (what == "forms") {
+        Json out = Json::array();
+        for (const std::string word : task["words"]) {
+            const Text key = word_key(from_utf8(word));
+            out.push_back({to_utf8(key), texts(irregular_forms(key)), texts(base_forms(key, "en")), texts(base_forms(key, "ru")), texts(base_forms(key, "fr"))});
+        }
+        return out;
+    }
+    if (what == "plain") return plain_article(from_utf8(task["text"].get<std::string>()), from_utf8(task["kind"].get<std::string>()).at(0));
     Answers net;
-    if (task["do"] == "details") {
+    if (what == "details") {
         net.answers = {{"http", task["answer"]}};
         Facts facts;
         facts.source = task["source"];

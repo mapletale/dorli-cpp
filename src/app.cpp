@@ -9,6 +9,7 @@
 #include "online.h"
 #include "text.h"
 #include "times.h"
+#include "translate.h"
 #include "translation.h"
 #include "unicode.h"
 
@@ -48,6 +49,7 @@ const std::vector<App::Menu>& App::menus() {
           {to_translate("&Virtual libraries..."), "virtual"},
           {to_translate("&Tags of the library..."), "all_tags"},
           {to_translate("Sourc&es of facts..."), "sources"},
+          {to_translate("&Dictionaries..."), "dictionaries"},
           {nullptr, nullptr},
           {to_translate("&Removed books..."), "removed"},
           {to_translate("&Unsaved texts..."), "drafts"},
@@ -709,6 +711,7 @@ void App::execute(const std::string& command) {
         {"about_book", &App::cmd_about_book},
         {"reread", &App::cmd_reread},
         {"online", [](App& a) { a.find_online(a.targets()); }},
+        {"dictionaries", [](App& a) { show_dictionaries(a); }},
         {"sources", [](App& a) { choose_sources(a); }},
         {"locate", &App::cmd_locate},
         {"remove", &App::cmd_remove},

@@ -39,6 +39,7 @@ In a book:
 | F, U | footnotes and links of the page, back to the place before a jump |
 | Enter | a cursor; Shift and the arrows select |
 | 1 to 6, C | highlight in a color, comment |
+| T | translate the word at the cursor or the selected text; without a cursor, any word |
 | B, L | bookmark, the list of notes; there F2 saves them as Markdown |
 | J, + and -, 1, 2, 0 | justified lines, width of the page, one or two pages |
 
@@ -79,6 +80,12 @@ present library is saved to `backups` in the folder with the data.
 Ctrl+D asks Open Library and FantLab, and Google Books if you give a free key to it, about the book or about all the
 marked books. You see the old and the new value of every field and choose what to save. The title, the author and the ISBN
 are sent, nothing else, and only by this command. The sources are switched on and off in the menu Library.
+
+## Dictionaries
+
+T in a book translates without the internet. Library, Dictionaries downloads free dictionaries of
+[FreeDict](https://freedict.org) and takes your own files: StarDict, DSL of Lingvo and dictd, also in ZIP and tar
+archives. A form is found by its base word in English, Russian and French: went - go, mice - mouse.
 
 ## Books and data
 

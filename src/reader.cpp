@@ -324,6 +324,8 @@ bool Reader::handle(const std::string& k) {
         find(true);
     } else if (is_one_of(k, {"S-F7", "N", "C-l"})) {
         find(needle_.empty());
+    } else if (is_one_of(k, {"t", "T"})) {
+        look_up();
     } else if (is_one_of(k, {"j", "J"})) {
         set.justify = !set.justify;
         app_.save_settings();
@@ -502,7 +504,7 @@ void Reader::draw_status() {
         } else if (!comment.empty()) {
             left = " * " + shortened(printable(to_utf8(join(split_words(from_utf8(comment)), U" "))), std::max(10, w / 2)) + " ";
         }
-        hint = tr("Shift+arrows select  1-6 color  C comment  Enter menu ");
+        hint = tr("Shift+arrows select  1-6 color  C comment  T translate  Enter menu ");
     }
     ui_.put(0, y, left, Role::status_strong, w);
     const int x = text_width(left) + 2, room = w - x;

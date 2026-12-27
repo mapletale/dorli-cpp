@@ -27,28 +27,7 @@ const Json& value_of(const Json& data, const char* key) {
     return data.is_object() && i != data.end() ? *i : nothing;
 }
 
-// One clean line: no control characters, which could spoil the terminal.
-Text line(const Json& v, std::size_t limit = 1500, int depth = 0) {
-    static const Regex control("[\\x00-\\x1f\\x7f-\\x9f\\x{200b}\\x{200e}\\x{200f}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}\\x{feff}]");
-    static const Regex spaces("[" DORLI_RE_S "]+");
-    Text out;
-    if (v.is_array() && depth < 5) {
-        for (std::size_t i = 0; i < v.size() && i < 20; ++i) {
-            const Text part = line(v[i], limit, depth + 1);
-            if (!part.empty()) out += (out.empty() ? U"" : U"; ") + part;
-        }
-    } else if (v.is_string()) {
-        out = from_utf8(v.get_ref<const std::string&>());
-    } else if (v.is_number()) {
-        out = from_utf8(v.dump());
-    }
-    out = control.replace(out, U" ");
-    for (std::size_t at; (at = out.find(U"**")) != out.npos;) out.erase(at, 2);
-    out = strip(spaces.replace(out, U" "));
-    if (std::find(no_value.begin(), no_value.end(), TextView(lower(out))) != no_value.end()) return {};
-    if (out.size() > limit) out = Text(strip(TextView(out).substr(0, limit))) + U"...";
-    return out;
-}
+Text line(const Json& v, std::size_t limit = 1500) { return clean_line(v, limit); }
 
 void add_new(std::vector<Text>& all, Text item) {
     if (!item.empty() && std::find(all.begin(), all.end(), item) == all.end()) all.push_back(std::move(item));
@@ -94,6 +73,28 @@ std::vector<Text> tags_of(const Json& v) {
 
 }  // namespace
 
+Text clean_line(const Json& v, std::size_t limit, int depth) {
+    static const Regex control("[\\x00-\\x1f\\x7f-\\x9f\\x{200b}\\x{200e}\\x{200f}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}\\x{feff}]");
+    static const Regex spaces("[" DORLI_RE_S "]+");
+    Text out;
+    if (v.is_array() && depth < 5) {
+        for (std::size_t i = 0; i < v.size() && i < 20; ++i) {
+            const Text part = clean_line(v[i], limit, depth + 1);
+            if (!part.empty()) out += (out.empty() ? U"" : U"; ") + part;
+        }
+    } else if (v.is_string()) {
+        out = from_utf8(v.get_ref<const std::string&>());
+    } else if (v.is_number()) {
+        out = from_utf8(v.dump());
+    }
+    out = control.replace(out, U" ");
+    for (std::size_t at; (at = out.find(U"**")) != out.npos;) out.erase(at, 2);
+    out = strip(spaces.replace(out, U" "));
+    if (std::find(no_value.begin(), no_value.end(), TextView(lower(out))) != no_value.end()) return {};
+    if (out.size() > limit) out = Text(strip(TextView(out).substr(0, limit))) + U"...";
+    return out;
+}
+
 std::optional<int> opinion(const Json& data, const char* key, int low, int high) {
     static const Regex number("(?<![" DORLI_RE_D ".])-?[" DORLI_RE_D "]+(?:[.,][" DORLI_RE_D "]+)?");
     const Json& v = value_of(data, key);
@@ -126,7 +127,9 @@ Json checked_assessment(const Json& data) {
         if (!all.empty()) out[key] = strings(all);
     };
     const auto put_word = [&](const char* key, const std::array<const char*, 3>& words) {
-        const std::string word = to_utf8(lower(line(value_of(data, key), 20)));
+        // "none" is a value here, although it says that there is none elsewhere.
+        const Json& v = value_of(data, key);
+        const std::string word = to_utf8(lower(v.is_string() ? Text(strip(from_utf8(v.get<std::string>()))) : Text()));
         if (std::find(words.begin(), words.end(), word) != words.end()) out[key] = word;
     };
     const auto put_number = [&](const char* key, int low, int high) {

@@ -79,6 +79,8 @@ else()
 endif()
 
 add_library(dorli_core STATIC
+  src/ai.cpp
+  src/ai_windows.cpp
   src/app.cpp
   src/app_commands.cpp
   src/archive.cpp
@@ -114,6 +116,7 @@ add_library(dorli_core STATIC
   src/keeping_books.cpp
   src/layout.cpp
   src/library.cpp
+  src/loose_json.cpp
   src/net.cpp
   src/notes.cpp
   src/notes_list.cpp
@@ -162,6 +165,7 @@ if(DORLI_TESTS)
   enable_testing()
   find_package(Catch2 3 CONFIG REQUIRED)
   add_executable(unit_tests
+    tests/unit/test_ai.cpp
     tests/unit/test_app.cpp
     tests/unit/test_backup.cpp
     tests/unit/test_bookfolder.cpp

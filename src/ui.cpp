@@ -698,6 +698,7 @@ bool Ui::view_text(const std::string& title, const std::string& text, const std:
         scroll_bar(b.x + b.w - 1, b.y + 1, rows, top, total);
         show();
         const Event e = read();
+        if (go == "Enter" && e.is("Enter")) return true;
         if (e.is("Esc") || e.is("Enter") || e.is("F1") || e.is("F10") || hot_matches(e, "q")) return false;
         if (!go.empty() && hot_matches(e, go)) return true;
         if (e.is("Up") || e.is("Down")) {

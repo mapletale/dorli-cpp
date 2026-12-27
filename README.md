@@ -26,6 +26,7 @@ Type to filter the list: words, `"phrases"`, `author:tolstoy`, `year:1860..1870`
 | Ins, Ctrl+A | mark books: the card, status, rating and tags then change in all of them |
 | Ctrl+T, Ctrl+L | tags, virtual libraries |
 | Ctrl+D | facts about the book from the internet |
+| Ctrl+P, Ctrl+V | a request for an AI chat goes to the clipboard, its answer comes back to the card |
 | Ctrl+N | notes of the book; List, Notes of all the books |
 | Tab | to the panels at the sides of the list |
 | Alt+X | exit |
@@ -86,6 +87,13 @@ are sent, nothing else, and only by this command. The sources are switched on an
 T in a book translates without the internet. Library, Dictionaries downloads free dictionaries of
 [FreeDict](https://freedict.org) and takes your own files: StarDict, DSL of Lingvo and dictd, also in ZIP and tar
 archives. A form is found by its base word in English, Russian and French: went - go, mice - mouse.
+
+## The opinion of an AI
+
+The program never talks to an AI itself. Ctrl+P copies a request about the book, or about up to 10 marked books; paste
+it into any AI chat, copy the answer and press Ctrl+V. The score, how well known the book is, the age, what to read next
+and tags are shown, and you choose what goes into the card. The request holds the facts of the book, never its text, your
+tags, notes or ratings. `ai:>=8 fame:>=4` finds books by the opinion.
 
 ## Books and data
 

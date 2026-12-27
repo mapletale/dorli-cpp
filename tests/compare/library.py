@@ -466,6 +466,16 @@ class Test:
                         readable += 1
         self.same("books with a copy", len(copier.copied), readable)
 
+    @staticmethod
+    def dictionary(root, name):
+        from dorlib import dictionaries
+        source = os.path.join(root, name + ".dsl")
+        with open(source, "w", encoding="utf-8") as f:
+            f.write('#NAME "X"\n#INDEX_LANGUAGE "English"\n#CONTENTS_LANGUAGE "Russian"\n\ncat\n\tкот\n')
+        dictionaries.folder = lambda: os.path.join(root, "dictionaries")
+        dictionaries.add(source)
+        os.remove(source)
+
     def back_up_books(self):
         """Each program takes the books out of the backup of the other one."""
         from dorlib import backup, config
@@ -474,6 +484,8 @@ class Test:
         def there(data):
             return sorted(f["sha256"] for card in self.cards(data, "books").values() for f in card["files"]
                           if any(self.sha(x) == f["sha256"] for x in f["locations"]))
+        for data, name in zip(self.data, ("their", "our")):
+            self.dictionary(data, name)
         for _step in backup.Backup(self.theirs.lib, dict(config.DEFAULTS), files[0]).run():
             pass
         self.ours("backup", path=files[1], files=True)
@@ -488,6 +500,7 @@ class Test:
             ours(how, path=files[0], books=os.path.join(self.root, "folder by " + how))
             ours.close()
             self.same("books by " + how, expected[0], there(data))
+            self.same("dictionaries by " + how, ["their.sqlite"], os.listdir(os.path.join(data, "dictionaries")))
         lib = self.theirs.library.Library(os.path.join(self.root, "restored books"))
         lib.set_option(book_folder=os.path.join(self.root, "their folder"))
         archive = backup.Archive(files[1])
@@ -497,6 +510,7 @@ class Test:
         restore.finish()
         archive.close()
         lib.close()
+        self.same("Dornix Library restores the dictionaries", ["our.sqlite"], os.listdir(os.path.join(self.root, "restored books", "dictionaries")))
         self.same("Dornix Library restores the books", expected[1], there(os.path.join(self.root, "restored books")))
 
     def run(self, steps):

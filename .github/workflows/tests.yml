@@ -67,6 +67,7 @@ jobs:
           python tests/compare/library.py --reference reference --dump "${DUMP/book_dump/library_dump}" --count 60
           python tests/compare/online.py --reference reference --dump "${DUMP/book_dump/online_dump}" --count 2000
           python tests/compare/dictionaries.py --reference reference --dump "${DUMP/book_dump/online_dump}" --count 400
+          python tests/compare/assessments.py --reference reference --dump "${DUMP/book_dump/online_dump}" --count 2000
           python tests/compare/notes.py --reference reference --dump "${DUMP/book_dump/notes_dump}" --count 3000
       - name: Fuzzing
         if: matrix.sanitize

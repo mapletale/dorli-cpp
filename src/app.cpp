@@ -4,6 +4,7 @@
 #include <fstream>
 #include <unordered_map>
 
+#include "ai.h"
 #include "backup.h"
 #include "card_window.h"
 #include "online.h"
@@ -25,7 +26,7 @@ const std::vector<std::pair<std::string, std::string>> keys = {
     {"F1", "help"},     {"F2", "scan"},         {"F3", "add"},      {"F4", "card"},     {"F5", "sort"},    {"S-F5", "reverse"},
     {"F6", "status"},   {"F7", "rating"},       {"F8", "remove"},   {"F10", "menu"},    {"Enter", "read"}, {"M-x", "quit"},
     {"C-q", "quit"},    {"S-F10", "quit"},      {"C-a", "mark_all"}, {"C-t", "tags"},   {"C-l", "virtual"},
-    {"F9", "recent"},   {"C-n", "notes"},      {"C-d", "online"},
+    {"F9", "recent"},   {"C-n", "notes"},      {"C-d", "online"}, {"C-p", "ask_ai"}, {"C-v", "ai_answer"},
     {"C-b", "browser"}, {"C-e", "details"}};
 
 struct KeyHint {
@@ -74,6 +75,10 @@ const std::vector<App::Menu>& App::menus() {
           {nullptr, nullptr},
           {to_translate("Find facts &online..."), "online"},
           {to_translate("Facts &from the file again"), "reread"},
+          {nullptr, nullptr},
+          {to_translate("Ask an A&I: copy the request"), "ask_ai"},
+          {to_translate("Take the &answer of the AI..."), "ai_answer"},
+          {nullptr, nullptr},
           {to_translate("&Where is the file..."), "locate"},
           {to_translate("Re&move from the library"), "remove"},
           {to_translate("&Delete the file from the disk..."), "delete_file"}}},
@@ -489,6 +494,10 @@ std::string App::key_of(const std::string& command) {
 
 void App::handle(const Event& e) {
     if (e.type == Event::Type::paste) {
+        if (looks_like_answer(e.text)) {
+            take_ai_answer(targets(), e.text);
+            return;
+        }
         set_query(query_ + to_utf8(join(split_words(from_utf8(e.text)), U" ")));
         return;
     }
@@ -711,6 +720,8 @@ void App::execute(const std::string& command) {
         {"about_book", &App::cmd_about_book},
         {"reread", &App::cmd_reread},
         {"online", [](App& a) { a.find_online(a.targets()); }},
+        {"ask_ai", [](App& a) { a.ask_ai(a.targets()); }},
+        {"ai_answer", [](App& a) { a.take_ai_answer(a.targets()); }},
         {"dictionaries", [](App& a) { show_dictionaries(a); }},
         {"sources", [](App& a) { choose_sources(a); }},
         {"locate", &App::cmd_locate},

@@ -55,6 +55,7 @@ private:
     std::string ask_filter();
     std::string on_mouse(const Event& e);
     void revert();
+    void ask_ai(const Event& e);        // C-p, C-v or a text that was pasted
     void save(const std::string& field, const Json& value);
     Json place(const std::string& field) const;
     void draw();

@@ -47,6 +47,16 @@ Ctrl+D           find facts online for the book or the marked books;
                  the ISBN are sent, and only by this command.
 Library, Sources of facts   switch the sources on and off
 
+## The opinion of an AI
+Ctrl+P           copy a request about the book (or up to 10 marked
+                 books) to the clipboard; paste it into any AI chat
+Ctrl+V           take the answer you have copied from the chat: score,
+                 how well known the book is, age, what to read next,
+                 tags. You choose what goes into the card.
+The program itself sends nothing. The request holds the facts of the
+book, never its text, your tags, notes or ratings.
+ai:>=8   fame:>=4   age:<=12     find books by the opinion of the AI
+
 ## Adding books
 F2               scan the folders: only new and changed files
 F3               add one book: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
@@ -141,6 +151,16 @@ Ctrl+D           найти сведения в сети для книги ил�
                  название, автор и ISBN и только этой командой.
 Библиотека, Источники сведений   включить и выключить
 
+## Мнение ИИ
+Ctrl+P           скопировать запрос о книге (или об отмеченных, до 10)
+                 в буфер обмена; вставьте его в любой чат с ИИ
+Ctrl+V           взять ответ, скопированный из чата: оценка,
+                 известность, возраст, что читать дальше, теги.
+                 Вы выбираете, что попадёт в карточку.
+Сама программа ничего не отправляет. В запросе есть сведения о книге,
+но нет её текста, ваших тегов, заметок и оценок.
+ai:>=8   fame:>=4   age:<=12     найти книги по мнению ИИ
+
 ## Добавление книг
 F2               сканировать папки: только новые и изменённые файлы
 F3               добавить: FB2, EPUB, DOCX, ODT, HTML, MD, TXT, ZIP
@@ -234,6 +254,16 @@ Ctrl+D           chercher en ligne pour le livre ou les livres marqués ;
                  vous choisissez quoi garder. Seuls le titre, l'auteur
                  et l'ISBN sont envoyés, par cette commande seulement.
 Bibliothèque, Sources d'informations   les activer, les désactiver
+
+## L'avis d'une IA
+Ctrl+P           copier une demande sur le livre (ou sur 10 livres
+                 marqués au plus) ; collez-la dans un chat d'IA
+Ctrl+V           prendre la réponse copiée du chat : note, notoriété,
+                 âge, que lire ensuite, étiquettes. Vous choisissez
+                 ce qui va dans la fiche.
+Le programme n'envoie rien. La demande contient les informations du
+livre, jamais son texte, ni vos étiquettes, notes ou remarques.
+ai:>=8   fame:>=4   age:<=12     chercher selon l'avis de l'IA
 
 ## Ajouter des livres
 F2               analyser les dossiers : fichiers nouveaux et modifiés

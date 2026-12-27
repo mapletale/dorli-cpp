@@ -7,10 +7,13 @@
 //     {"do": "look_up", "file": of the dictionary, "words": [...], "lang": of the book}
 //     {"do": "forms", "words": [...]}                                                dictionary forms in three languages
 //     {"do": "plain", "text": article, "kind": letter of StarDict}
+//     {"do": "request", "cards": [...], "lang": of the interface}                    a request for an AI
+//     {"do": "answers", "text": answer of an AI, "card": of a book}                  what is read in it
 #include <chrono>
 #include <iostream>
 #include <thread>
 
+#include "ai.h"
 #include "dictionaries.h"
 #include "sources.h"
 #include "wordforms.h"
@@ -103,6 +106,30 @@ Json run(const Json& task) {
         for (const std::string word : task["words"]) {
             const Text key = word_key(from_utf8(word));
             out.push_back({to_utf8(key), texts(irregular_forms(key)), texts(base_forms(key, "en")), texts(base_forms(key, "ru")), texts(base_forms(key, "fr"))});
+        }
+        return out;
+    }
+    if (what == "request") return ai_request(task["cards"].get<std::vector<Json>>(), task["lang"].get<std::string>());
+    if (what == "answers") {
+        Json out = {{"looks", looks_like_answer(task["text"])}};
+        try {
+            const AiAnswers found = ai_answers(task["text"]);
+            const Json card = task["card"];
+            Json books = Json::array();
+            for (const Json& raw : found.books) {
+                Json a = new_assessment(raw);
+                Json offers = Json::array();
+                for (const auto& [field, value] : ai_offers(card, a)) offers.push_back({field, value});
+                const std::string brief = short_opinion(a);
+                a.erase("date");
+                opinion_text(a);
+                for (const int width : {8, 30, 80}) opinion_lines(a, width);
+                books.push_back({{"assessment", a}, {"short", brief}, {"offers", offers}, {"name", answer_name(raw)}, {"about", answer_is_about(raw, card)}});
+            }
+            out["cut"] = found.cut;
+            out["books"] = books;
+        } catch (const NoAnswer& e) {
+            out["error"] = e.what();
         }
         return out;
     }

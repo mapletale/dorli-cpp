@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "ai.h"
 #include "app.h"
 #include "text.h"
 #include "translation.h"
@@ -18,7 +19,8 @@ const std::vector<std::pair<std::string, const char*>> titles_of_fields = {
     {"publisher", to_translate("Publisher")}, {"isbn", to_translate("ISBN")},
     {"genres", to_translate("Genres")},       {"status", to_translate("Status")},
     {"rating", to_translate("Rating")},       {"tags", to_translate("Tags")},
-    {"note", to_translate("Comment on the book")}, {"annotation", to_translate("Annotation")}};
+    {"note", to_translate("Comment on the book")}, {"annotation", to_translate("Annotation")},
+    {"ai", to_translate("AI opinion")}};
 const std::vector<std::string> facts = {"title", "authors", "series", "number", "year", "lang", "publisher", "isbn", "genres"};
 const std::vector<std::string> own = {"status", "rating", "tags", "note"};
 constexpr std::size_t shown_titles = 100;
@@ -53,6 +55,7 @@ std::string field_text(const Json& card, const std::string& field) {
         return out;
     }
     if (field == "rating") return stars(card["rating"].get<int>());
+    if (field == "ai") return short_opinion(assessment_of(card));
     const std::string text = card_text(card, field);
     return field == "status" ? status_name(text) : text;
 }
@@ -101,7 +104,9 @@ std::string CardWindow::run() {
         if (e.is("Esc") || e.is("F4") || e.is("F10") || hot_matches(e, "q")) return "";
         if (move(e)) continue;
         std::string query;
-        if (e.is("Enter")) {
+        if (e.is("C-p") || e.is("C-v") || (e.type == Event::Type::paste && looks_like_answer(e.text))) {
+            ask_ai(e);
+        } else if (e.is("Enter")) {
             edit(field_);
         } else if (e.is("Del")) {
             revert();
@@ -250,13 +255,25 @@ void CardWindow::save(const std::string& field, const Json& value) {
     load();
 }
 
+void CardWindow::ask_ai(const Event& e) {
+    const auto changed = e.type == Event::Type::paste ? app_.take_ai_answer(ids_, e.text) : e.is("C-v") ? app_.take_ai_answer(ids_) : app_.ask_ai(ids_);
+    load();
+    if (std::any_of(changed.begin(), changed.end(), [&](const std::string& id) { return std::find(ids_.begin(), ids_.end(), id) == ids_.end(); })) {
+        app_.ui.message(field_title("ai"), tr("The answer was about another book. It is saved in its card."));
+    }
+}
+
 void CardWindow::edit(const std::string& field) {
     if (shown_.count == 0 && !load()) {
         app_.ui.message(tr("Book card"), tr("The card cannot be read."), true);
         return;
     }
     const std::string label = field_title(field);
-    if (field == "status") {
+    if (field == "ai") {
+        const Json opinion = shown_.count == 1 ? assessment_of(shown_.card) : Json::object();
+        if (opinion.empty()) return ask_ai(Event::key("C-p"));
+        app_.ui.view_text(shortened(printable(card_text(shown_.card, "title")), 50), opinion_text(opinion), tr("Esc - back"));
+    } else if (field == "status") {
         if (const auto status = app_.ask_status(card_text(shown_.card, "status"))) save(field, *status);
     } else if (field == "rating") {
         if (const auto rating = app_.ask_rating(shown_.card["rating"])) save(field, *rating);
@@ -277,6 +294,12 @@ void CardWindow::edit(const std::string& field) {
 
 // Back to what the file of the book says.
 void CardWindow::revert() {
+    if (field_ == "ai") {
+        if (shown_.values["ai"] == "" || !app_.ui.confirm(field_title("ai"), tr("Remove the opinion of the AI from the card?"), false)) return;
+        app_.change_cards(ids_, [](Json& card) { return card.erase("assessment") > 0; });
+        load();
+        return;
+    }
     if (!shown_.edited.contains(field_)) return;
     app_.change_cards(ids_, [&](Json& card) { return card["edits"].erase(field_) > 0; });
     load();
@@ -363,9 +386,10 @@ std::vector<CardWindow::Column> CardWindow::columns(int w) const {
     const int room = w - 2 - (two ? 1 : 0);             // a column for the scroll bar, one on the left
     const int first = two ? room * 2 / 5 : room, second = two ? room - first : room;
     std::vector<Column> out = {{1, first, fields_box(tr("The book"), facts, first)}};
-    const auto add = [](Column& column, Rows rows) {
-        column.rows.insert(column.rows.end(), std::make_move_iterator(rows.begin()), std::make_move_iterator(rows.end()));
+    const auto append_rows = [](Rows& to, Rows rows) {
+        to.insert(to.end(), std::make_move_iterator(rows.begin()), std::make_move_iterator(rows.end()));
     };
+    const auto add = [&](Column& column, Rows rows) { append_rows(column.rows, std::move(rows)); };
     add(out[0], fields_box(tr("My notes"), own, first));
     Lines files;
     if (shown_.count == 1) {
@@ -378,6 +402,14 @@ std::vector<CardWindow::Column> CardWindow::columns(int w) const {
     const auto& text = shown_.values.at("annotation");
     Lines about = text && text->empty() ? paragraphs(tr("Enter - write it, Ctrl+D - look for it online"), second - 4, Role::dim) : value_lines("annotation", second - 4);
     Rows annotation = box((shown_.edited.contains("annotation") ? "* " : "") + field_title("annotation"), about, second, {"annotation"}, true);
+    const auto& short_text = shown_.values.at("ai");
+    const Json assessment = shown_.count == 1 ? assessment_of(shown_.card) : Json::object();
+    Rows opinion = box(field_title("ai"),
+                       !assessment.empty() ? opinion_lines(assessment, second - 4)
+                                           : paragraphs(!short_text ? tr("<different>") : short_text->empty() ? tr("Enter - copy a request for an AI chat") : *short_text,
+                                                        second - 4, Role::dim),
+                       second, {"ai"}, true);
+    append_rows(annotation, std::move(opinion));
     Rows last = box(shown_.count == 1 ? tr("File") : tr("Books"), files, first, {});
     if (two) {
         add(out[0], std::move(last));
@@ -444,6 +476,8 @@ void CardWindow::draw_keys(int y) {
     hints.push_back({"Ctrl+D", tr("Look online"), "C-d"});
     hints.push_back({"F6", tr("Status"), "F6"});
     hints.push_back({"F7", tr("Rating"), "F7"});
+    hints.push_back({"Ctrl+P", tr("Ask AI"), "C-p"});
+    hints.push_back({"Ctrl+V", tr("Answer"), "C-v"});
     hints.push_back({"Del", tr("As in the file"), "Del"});
     Ui& ui = app_.ui;
     ui.fill(0, y, ui.width(), Role::status);

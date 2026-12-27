@@ -22,6 +22,7 @@ namespace dorli {
 std::string reason_text(const std::string& text);
 std::string size_text(std::int64_t bytes);      // "12.3 MB"
 
+class Asker;
 class Originals;
 
 class App {
@@ -55,6 +56,9 @@ public:
     std::optional<int> ask_rating(int now);
     // Looks for facts about the books on the internet.
     void find_online(const std::vector<std::string>& ids);
+    // The opinion of an AI through the clipboard, see ai.h. ids: the chosen books. Both return the changed ones.
+    std::vector<std::string> ask_ai(const std::vector<std::string>& ids);
+    std::vector<std::string> take_ai_answer(const std::vector<std::string>& ids, const std::optional<std::string>& text = std::nullopt);
     // A file that the user chooses, in the folder of the last one.
     std::optional<Path> ask_file(const std::string& title, const std::function<bool(const std::string&)>& accept);
     Disk& disk() { return disk_; }
@@ -85,6 +89,7 @@ public:
     void export_notes(const std::vector<std::string>& ids, const std::vector<BookNote>* chosen = nullptr);
 
 private:
+    friend class Asker;
     enum class Focus { list, browser, details };
     struct MenuItem {
         const char* label;          // English; nullptr is a line between the parts
@@ -121,6 +126,7 @@ private:
     static const std::vector<Menu>& menus();
     static std::string key_of(const std::string& command);
 
+    std::vector<std::string> ai_done(const std::vector<std::string>& changed);
     void show_notes(const std::string& id);
     std::optional<Path> ask_path(const std::string& title, const std::string& name);
 

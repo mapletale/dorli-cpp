@@ -410,7 +410,7 @@ std::optional<std::size_t> Ui::choose(const std::string& title, const std::vecto
 }
 
 void Ui::check_list(const std::string& title, const std::function<std::vector<Mark>()>& rows,
-                    const std::function<void(std::size_t)>& toggle, const std::function<void(const std::string&)>& add,
+                    const std::function<bool(std::size_t)>& toggle, const std::function<void(const std::string&)>& add,
                     const std::string& hint) {
     constexpr std::size_t fresh = std::string::npos;       // the line that adds what is typed
     std::string query;
@@ -445,21 +445,19 @@ void Ui::check_list(const std::string& title, const std::function<std::vector<Ma
         put(b.x + 2, b.y + b.h - 2, query.empty() ? hint : tr("Filter: ") + query, Role::dialog_hot, b.w - 4);
         show();
         const Event e = read();
-        const auto act = [&] {
-            if (total == 0) return;
+        const auto act = [&] {              // returns true if it was the last thing to do
+            if (total == 0) return false;
             const std::size_t k = seen[static_cast<std::size_t>(at)];
-            if (k == fresh) {
-                add(word);
-                query.clear();
-            } else {
-                toggle(k);
-            }
+            if (k != fresh) return toggle(k);
+            add(word);
+            query.clear();
+            return false;
         };
         if (e.is("Esc")) {
             if (query.empty()) return;
             query.clear();
         } else if (e.is("Enter")) {
-            act();
+            if (act()) return;
         } else if (e.is("Up") || e.is("Down")) {
             at += e.is("Down") ? 1 : -1;
         } else if (e.is("PgUp") || e.is("PgDn")) {
@@ -473,7 +471,7 @@ void Ui::check_list(const std::string& title, const std::function<std::vector<Ma
         } else if (clicked(e) && e.mouse.y > b.y && e.mouse.y <= b.y + n && e.mouse.x > b.x && e.mouse.x < b.x + b.w - 1) {
             if (top + e.mouse.y - b.y - 1 < total) {
                 at = top + e.mouse.y - b.y - 1;
-                act();
+                if (act()) return;
             }
         } else if (e.typed || e.type == Event::Type::paste) {
             query += e.text;
@@ -706,6 +704,23 @@ bool Ui::view_text(const std::string& title, const std::string& text, const std:
             top += wheel(e);
         }
     }
+}
+
+bool Ui::wait(const std::string& title, const std::function<std::string()>& text, const std::function<bool()>& done) {
+    while (!done()) {
+        const auto lines = wrapped(text(), std::max(10, std::min(60, width() - 8)));
+        draw_background();
+        const Box b = centered(std::max({widest(lines), text_width(title) + 4, 40}) + 6, static_cast<int>(lines.size()) + 4);
+        frame(b, title);
+        for (int i = 0; i < std::min(static_cast<int>(lines.size()), b.h - 3); ++i) {
+            put(b.x + 3, b.y + 1 + i, lines[static_cast<std::size_t>(i)], Role::dialog, b.w - 6);
+        }
+        put(b.x + 3, b.y + b.h - 2, tr("Esc - stop"), Role::dialog_hot, b.w - 6);
+        show();
+        const auto e = next(100);           // other keys pressed meanwhile are not for the next window
+        if (e && e->is("Esc")) return false;
+    }
+    return true;
 }
 
 void Ui::progress(const std::string& title, const std::string& what, std::size_t done, std::size_t total) {

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "disk.h"
 #include "json.h"
@@ -20,6 +21,9 @@ struct Settings {
     int page_width = 66;
     std::string pages = "auto";     // or "1", "2"
     std::string highlight = "yellow";
+    bool online = false;            // the user knows what is sent to the sources of facts
+    std::vector<std::string> sources_off = {};
+    std::string google_key;         // of the user, for Google Books
 
     // A file that is damaged or missing gives the usual settings.
     static Settings load(const Path& file);

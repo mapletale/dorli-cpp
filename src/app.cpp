@@ -6,6 +6,7 @@
 
 #include "backup.h"
 #include "card_window.h"
+#include "online.h"
 #include "text.h"
 #include "times.h"
 #include "translation.h"
@@ -23,7 +24,7 @@ const std::vector<std::pair<std::string, std::string>> keys = {
     {"F1", "help"},     {"F2", "scan"},         {"F3", "add"},      {"F4", "card"},     {"F5", "sort"},    {"S-F5", "reverse"},
     {"F6", "status"},   {"F7", "rating"},       {"F8", "remove"},   {"F10", "menu"},    {"Enter", "read"}, {"M-x", "quit"},
     {"C-q", "quit"},    {"S-F10", "quit"},      {"C-a", "mark_all"}, {"C-t", "tags"},   {"C-l", "virtual"},
-    {"F9", "recent"},   {"C-n", "notes"},
+    {"F9", "recent"},   {"C-n", "notes"},      {"C-d", "online"},
     {"C-b", "browser"}, {"C-e", "details"}};
 
 struct KeyHint {
@@ -46,6 +47,7 @@ const std::vector<App::Menu>& App::menus() {
           {nullptr, nullptr},
           {to_translate("&Virtual libraries..."), "virtual"},
           {to_translate("&Tags of the library..."), "all_tags"},
+          {to_translate("Sourc&es of facts..."), "sources"},
           {nullptr, nullptr},
           {to_translate("&Removed books..."), "removed"},
           {to_translate("&Unsaved texts..."), "drafts"},
@@ -68,6 +70,7 @@ const std::vector<App::Menu>& App::menus() {
           {to_translate("E&xport the notes..."), "export"},
           {to_translate("&Pack with the notes (.dlbook)..."), "pack"},
           {nullptr, nullptr},
+          {to_translate("Find facts &online..."), "online"},
           {to_translate("Facts &from the file again"), "reread"},
           {to_translate("&Where is the file..."), "locate"},
           {to_translate("Re&move from the library"), "remove"},
@@ -249,7 +252,15 @@ const Json* App::selected_card() {
 }
 
 std::vector<std::string> App::targets() const {
-    if (!marks_.empty()) return {marks_.begin(), marks_.end()};
+    if (!marks_.empty()) {              // in the order of the list, then the ones that are not on it now
+        std::vector<std::string> out;
+        for (const Row* r : base_) {
+            if (marks_.contains(r->id)) out.push_back(r->id);
+        }
+        const std::set<std::string> listed(out.begin(), out.end());
+        std::set_difference(marks_.begin(), marks_.end(), listed.begin(), listed.end(), std::back_inserter(out));
+        return out;
+    }
     return selected() ? std::vector{selected()->id} : std::vector<std::string>{};
 }
 
@@ -697,6 +708,8 @@ void App::execute(const std::string& command) {
         {"tags", &App::cmd_tags},
         {"about_book", &App::cmd_about_book},
         {"reread", &App::cmd_reread},
+        {"online", [](App& a) { a.find_online(a.targets()); }},
+        {"sources", [](App& a) { choose_sources(a); }},
         {"locate", &App::cmd_locate},
         {"remove", &App::cmd_remove},
         {"sort", &App::cmd_sort},

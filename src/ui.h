@@ -125,9 +125,10 @@ public:
     bool confirm(const std::string& title, const std::string& text, bool yes = true);
     std::optional<std::size_t> choose(const std::string& title, const std::vector<Item>& items, std::size_t selected = 0,
                                       const std::string& hint = "", bool filter = false);
-    // A list with marks. toggle() and add() act at once, then rows() is called again.
+    // A list with marks. toggle() and add() act at once, then rows() is called again. The list ends if toggle() returns
+    // true.
     void check_list(const std::string& title, const std::function<std::vector<Mark>()>& rows,
-                    const std::function<void(std::size_t)>& toggle, const std::function<void(const std::string&)>& add,
+                    const std::function<bool(std::size_t)>& toggle, const std::function<void(const std::string&)>& add,
                     const std::string& hint);
     // One line for each field. save() puts the values in their place; if it throws, the user is told and the values
     // stay in the window. place: where the first value belongs, see drafts.h; what is typed is then kept as a draft.
@@ -141,6 +142,8 @@ public:
                    const std::function<void(const std::string&)>& save);
     // go: a letter that closes the window too; returns true if it was pressed.
     bool view_text(const std::string& title, const std::string& text, const std::string& hint = "", const std::string& go = "");
+    // The window with this text stays until done(). False if the user has pressed Esc.
+    bool wait(const std::string& title, const std::function<std::string()>& text, const std::function<bool()>& done);
     void progress(const std::string& title, const std::string& what, std::size_t done, std::size_t total);
     // accept tells which files are listed. folders: a folder is chosen.
     std::optional<Path> choose_file(const std::string& title, const Path& start, bool folders,

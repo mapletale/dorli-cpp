@@ -362,6 +362,7 @@ void App::cmd_tags() {
             const bool all = on(tag) == 2;
             change_cards(ids, [&](Json& card) { return all ? rename_tag(card, tag, "") : add_tag(card, tag); });
             count();
+            return false;
         },
         [&](const std::string& tag) {
             change_cards(ids, [&](Json& card) { return add_tag(card, tag); });
@@ -462,6 +463,7 @@ void App::virtual_from_tags() {
             } else {
                 chosen.push_back(tags[i]);
             }
+            return false;
         },
         {}, tr("Enter - on/off, letters - filter, Esc - done"));
     if (chosen.empty()) return;

@@ -16,6 +16,9 @@ class App;
 
 // The name of a field of the card in the language of the interface.
 std::string field_title(const std::string& field);
+// Its value as one text.
+std::string field_text(const Json& card, const std::string& field);
+bool is_list_field(const std::string& field);
 
 // Keys work on the selected field; every change is saved at once in all the books. The card is drawn as boxes in one
 // or two columns that scroll together.

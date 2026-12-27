@@ -3,12 +3,14 @@
 
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "library.h"
+#include "net.h"
 #include "panels.h"
 #include "scan.h"
 #include "settings.h"
@@ -34,6 +36,7 @@ public:
     Ui ui;
     Library& library;
     Settings settings;
+    std::unique_ptr<const Net> net = std::make_unique<Web>();
     const std::string& query() const { return query_; }
     void set_query(const std::string& query);
     // Shows only the books that match; the same filter once more shows all of them again. add: one more condition, or
@@ -50,6 +53,8 @@ public:
                        const std::function<void(const std::string&)>& step);
     std::optional<std::string> ask_status(const std::string& now);
     std::optional<int> ask_rating(int now);
+    // Looks for facts about the books on the internet.
+    void find_online(const std::vector<std::string>& ids);
     void show_cover(const std::string& id);
     void open_card();
     void show_help();

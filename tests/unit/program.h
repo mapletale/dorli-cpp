@@ -4,10 +4,12 @@
 #include <algorithm>
 #include <catch2/catch_message.hpp>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "fake_console.h"
+#include "fake_net.h"
 #include "temporary.h"
 
 using namespace dorli;
@@ -31,6 +33,7 @@ struct Program {
     FakeConsole console;
     FakeDesktop desktop;
     Path books = t.path / path_of("книги"), data = t.path / "data", settings = t.path / "settings.json";
+    std::unique_ptr<const Net> site;        // the internet for the next run
     std::string last;           // the picture at the end
     std::vector<std::string> pictures;
 
@@ -45,6 +48,7 @@ struct Program {
         Library library(other ? *other : disk, data);
         App app(console, desktop, other ? *other : disk, library, settings, 256);
         app.ui.top_folder = t.path;
+        app.net = site ? std::move(site) : std::make_unique<FakeNet>();
         console.press(keys);
         pictures.clear();
         console.look = [&](std::size_t) { pictures.push_back(last = picture(app.ui.screen)); };

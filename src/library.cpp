@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <unordered_map>
 
 #include "assessment.h"
 #include "text.h"
@@ -614,6 +615,18 @@ std::int64_t Library::total_size(const std::vector<std::string>& ids) {
         if (q.next()) out += q.number(0);
     }
     return out;
+}
+
+std::vector<std::string> Library::in_order_of_files(std::vector<std::string> ids) {
+    std::unordered_map<std::string, std::size_t> order;
+    Query q = index_->query("SELECT book FROM locations ORDER BY path, rowid");
+    while (q.next()) order.try_emplace(q.text(0), order.size());
+    const auto place = [&](const std::string& id) {
+        const auto found = order.find(id);
+        return found != order.end() ? found->second : order.size();
+    };
+    std::stable_sort(ids.begin(), ids.end(), [&](const std::string& a, const std::string& b) { return place(a) < place(b); });
+    return ids;
 }
 
 // ---------------------------------------------------------------- books

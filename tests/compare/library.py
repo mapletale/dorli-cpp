@@ -11,6 +11,7 @@ import json
 import os
 import pathlib
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -433,8 +434,12 @@ class Test:
         self.same("kept", {k: sorted(v) for k, v in found.kept.items()}, {k: sorted(v) for k, v in ours["kept"].items()})
         self.same("size", found.size, ours["size"])
 
+        def plain_name(name):
+            """The programs copy the books in an order of their own, so of books with one name each gives "(2)" to another."""
+            return re.sub(r" \(\d+\)(?=(\.[^.]*)?$)", "", name)
+
         def tree(folder):
-            return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(pathlib.Path(folder).rglob("*")) if p.is_file()}
+            return sorted((plain_name(str(p.relative_to(folder))), p.read_bytes()) for p in pathlib.Path(folder).rglob("*") if p.is_file())
         self.same("the book folder", tree(own[0]), tree(own[1]))
 
         def cards(n):
@@ -443,7 +448,7 @@ class Test:
                 for f in card["files"]:
                     for x in f["locations"]:
                         if x["path"].startswith(own[n]):
-                            x["path"], x["mtime"] = x["path"][len(own[n]):], 0
+                            x["path"], x["mtime"] = plain_name(x["path"][len(own[n]):]), 0
             return out
         self.same("cards of the copies", cards(0), cards(1))
         # A file that has changed since the last scan may hold another book now: it stays.
@@ -493,7 +498,8 @@ class Test:
         with zipfile.ZipFile(files[1]) as z:
             self.same("a bad member", None, z.testzip())
         for name in ("books", "their copies", "our copies"):
-            os.rename(os.path.join(self.root, name), os.path.join(self.root, "gone " + name))
+            if os.path.exists(os.path.join(self.root, name)):       # there may have been nothing to copy
+                os.rename(os.path.join(self.root, name), os.path.join(self.root, "gone " + name))
         for how in ("import", "replace"):
             data = os.path.join(self.root, "books by " + how)
             ours = Program(self.dump, data)

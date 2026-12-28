@@ -71,6 +71,8 @@ def is_known(part, theirs, ours, whole):
         return True                     # facts from a damaged archive with a book that nobody can read
     if part == "info" and "error" not in ours and ours["format"] == "pdf" and "invalid literal for int()" in theirs.get("error", ""):
         return True                     # a damaged table of small objects: the book gets a card without these facts
+    if part == "info" and "error" not in ours and ours["format"] == "rtf" and "unknown encoding" in theirs.get("error", ""):
+        return True                     # a damaged number of the encoding: the rest of the facts is there
     return "error" in theirs and "error" in ours    # both refuse the book, only the words are different
 
 

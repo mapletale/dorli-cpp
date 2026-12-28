@@ -5,7 +5,7 @@ if(DORLI_TESTS)
   list(APPEND VCPKG_MANIFEST_FEATURES "tests")
 endif()
 
-project(dorli-cpp VERSION 0.3.0 LANGUAGES C CXX)
+project(dorli-cpp VERSION 0.3.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,7 +17,7 @@ if(MSVC AND VCPKG_TARGET_TRIPLET MATCHES "-static$")
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-option(DORLI_FUZZ "Build the fuzzer of the book formats; needs Clang" OFF)
+option(DORLI_FUZZ "Build the fuzzers; needs Clang" OFF)
 option(DORLI_WERROR "Treat warnings as errors" OFF)
 option(DORLI_RELEASE "A program to give away: without -dev in its version, and it needs only the system" OFF)
 
@@ -185,7 +185,8 @@ if(DORLI_TESTS)
     tests/unit/test_scan.cpp
     tests/unit/test_screen.cpp
     tests/unit/test_search.cpp
-    tests/unit/test_unicode.cpp)
+    tests/unit/test_unicode.cpp
+    tests/unit/test_walk.cpp)
   target_link_libraries(unit_tests PRIVATE dorli_core Catch2::Catch2WithMain ${DORLI_ZIP})
   target_compile_definitions(unit_tests PRIVATE DORLI_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
   add_test(NAME unit COMMAND unit_tests)
@@ -201,8 +202,10 @@ endif()
 
 if(DORLI_FUZZ)
   target_compile_options(dorli_core PRIVATE -fsanitize=fuzzer-no-link)
-  add_executable(fuzz_books tests/fuzz/fuzz_books.cpp)
-  target_link_libraries(fuzz_books PRIVATE dorli_core)
-  target_compile_options(fuzz_books PRIVATE -fsanitize=fuzzer)
-  target_link_options(fuzz_books PRIVATE -fsanitize=fuzzer)
+  foreach(name fuzz_books fuzz_data)
+    add_executable(${name} tests/fuzz/${name}.cpp)
+    target_link_libraries(${name} PRIVATE dorli_core)
+    target_compile_options(${name} PRIVATE -fsanitize=fuzzer)
+    target_link_options(${name} PRIVATE -fsanitize=fuzzer)
+  endforeach()
 endif()

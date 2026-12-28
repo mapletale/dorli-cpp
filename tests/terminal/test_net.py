@@ -4,6 +4,8 @@ import http.server
 import json
 import os
 import pathlib
+import socket
+import struct
 import subprocess
 import threading
 import time
@@ -85,6 +87,26 @@ def test_a_dropped_connection_is_tried_once_more(site):
     assert get(site + "/drop-once", http=True)["start"] == "Страница"
     assert "error" in get(site + "/drop", http=True)
     assert [p for p, _h in calls].count("/drop") == 2
+
+
+def test_a_connection_dropped_while_it_is_made_is_tried_once_more():
+    server = socket.create_server(("127.0.0.1", 0))
+    made = []
+
+    def drop():
+        while True:
+            try:
+                c = server.accept()[0]
+            except OSError:
+                return
+            made.append(1)
+            c.recv(1)                       # the beginning of the encryption
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("HH" if os.name == "nt" else "ii", 1, 0))
+            c.close()                       # not politely
+    threading.Thread(target=drop, daemon=True).start()
+    assert "error" in get("https://127.0.0.1:%d/" % server.getsockname()[1])
+    assert len(made) == 2
+    server.close()
 
 
 def test_a_large_answer_and_a_slow_site(site):

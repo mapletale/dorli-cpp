@@ -171,7 +171,11 @@ std::optional<Event> Ui::next(int timeout) {
             wait = wait < 0 ? rest : std::min(rest, wait);
         }
         auto e = console_.read(wait);
-        if (draft_) draft_->tick();
+        if (draft_) {
+            const std::string before = draft_->problem();
+            draft_->tick();
+            if (!e && timeout < 0 && draft_->problem() != before) return Event::of(Event::Type::resize);      // the window tells about it
+        }
         if (later_ && std::chrono::steady_clock::now() >= later_->time) std::exchange(later_, std::nullopt)->work();
         if (!e) {
             if (timeout < 0) continue;
@@ -489,12 +493,19 @@ TextField Ui::field(TextField::Lines lines, const std::string& text) {
 
 std::optional<SavedDraft> Ui::offer_draft(const std::string& title, const Json& place, const std::string& now) {
     if (place.is_null()) return std::nullopt;
-    std::vector<SavedDraft> all = saved_drafts(drafts_);
+    std::vector<SavedDraft> all;
+    try {
+        all = saved_drafts(drafts_);
+    } catch (const DiskError&) {                    // no reason not to let the user write: the window tells that no draft is kept
+    }
     std::reverse(all.begin(), all.end());           // the last one first
     for (const SavedDraft& d : all) {
         if (d.place != place) continue;
         if (d.text.empty() || d.text == now) {      // nothing to save, or saved a moment before the end
-            disk_.remove(d.file);
+            try {
+                disk_.remove(d.file);
+            } catch (const DiskError&) {
+            }
             continue;
         }
         std::string beginning = clipped(d.text, 300);

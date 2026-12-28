@@ -229,6 +229,21 @@ def test_the_program_is_killed_while_a_comment_is_typed(window, books, tmp_path)
     keys(t, ("", OFFER), ("", "Незаконченная мысль"))
 
 
+def test_it_is_told_at_once_that_no_draft_is_kept(window, books, tmp_path):
+    t = scanned(window, books)
+    drafts = tmp_path / "данные" / "drafts"
+    if drafts.exists():
+        drafts.rmdir()
+    drafts.write_text("in the way", encoding="utf-8")
+    keys(t, (ALT_B, "Comment"), ("b", "F2"), ("Важная мысль", "мысль"), ("", "No draft is kept"))       # no key is needed
+    drafts.unlink()
+    keys(t, ("!", "мысль!"), ("", "F2 - save"))
+    t.send(F2)
+    t.wait_gone("мысль!")
+    close(t)
+    assert "Важная мысль!" in [card["note"] for card in cards(tmp_path).values()]
+
+
 def test_the_second_window_says_that_the_library_is_open(window, books):
     t = scanned(window, books)
     second = window()

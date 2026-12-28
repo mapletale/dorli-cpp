@@ -46,3 +46,28 @@ TEST_CASE("what cannot be written back exactly is not taken") {
     CHECK_FALSE(parse_json("{\"a\": \"\\"));
     CHECK(parse_json("{\"a\": 1798207490828613093, \"b\": 12.5, \"c\": -1}"));
 }
+
+TEST_CASE("values are what the parser of the library makes") {
+    for (const char* text : {"5", "null", "\"a\"", "[]", "{}", "[[], {}, [[1]], {\"a\": {}}]", R"({"a": [1, -2, 3.5, true, false, null, "x"], "b": {"c": {"d": []}, "e": 1}})",
+                             R"({"a": 1, "b": 2, "a": {"c": 3, "c": [4]}, "": 5, "b": 6, "a": 7})"}) {
+        const auto made = parse_json(text);
+        REQUIRE(made);
+        CHECK(made->dump() == Json::parse(text).dump());
+    }
+    CHECK_FALSE(parse_json("[1, 1e999]"));
+    CHECK_FALSE(parse_json("[1] 2"));
+    CHECK_FALSE(parse_json("{\"a\": 1,}"));
+}
+
+TEST_CASE("an object may have a key for each book of a large library") {
+    // Looking for each key among all the others would take minutes.
+    Json object = Json::object();
+    for (int n = 0; n < 200000; ++n) append_key(object, "a rather long name of a book " + std::to_string(n), n);
+    std::string text = object.dump();
+    text.back() = ',';
+    text += "\"a rather long name of a book 7\": \"seven\"}";
+    const auto again = parse_json(text);
+    REQUIRE(again);
+    CHECK(again->size() == 200000);
+    CHECK((*again)["a rather long name of a book 7"] == "seven");
+}

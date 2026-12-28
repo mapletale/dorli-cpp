@@ -17,5 +17,7 @@ inline constexpr char32_t surrogate_shift = 0x100000;
 // Nothing if it is not JSON, or if it cannot be written back without a loss.
 std::optional<Json> parse_json(std::string_view text);
 std::string dump_json(const Json& value);
+// Adds a key that the object does not have. object[key] looks for it among all the others first.
+void append_key(Json& object, std::string key, Json value);
 
 }  // namespace dorli

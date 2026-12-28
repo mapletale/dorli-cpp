@@ -81,7 +81,12 @@ std::string trimmed(const std::string& text) { return to_utf8(strip(from_utf8(te
 std::optional<Path> Ui::choose_file(const std::string& title, const Path& start, bool folders,
                                     const std::function<bool(const std::string&)>& accept) {
     std::error_code e;
+    const auto allowed = [&](const Path& path) {
+        const Path inside = path.lexically_relative(top_folder);
+        return top_folder.empty() || (!inside.empty() && *inside.begin() != "..");
+    };
     Path folder = full_path(start.empty() || !fs::is_directory(start, e) ? home_dir() : start);
+    if (!allowed(folder)) folder = top_folder;
     TextField name = field(TextField::Lines::one, "");
     std::vector<Entry> all;
     int at = 0, top = 0;
@@ -163,11 +168,11 @@ std::optional<Path> Ui::choose_file(const std::string& title, const Path& start,
             const bool chosen = total > 0 && (text.empty() || (!word.empty() && fold(seen[static_cast<std::size_t>(at)]->name) == word));
             if (!text.empty() && !chosen) {
                 const Path path = typed_path(text, folder);
-                if (fs::is_directory(path, e)) {
+                if (allowed(path) && fs::is_directory(path, e)) {
                     go(path);
                     continue;
                 }
-                if (!folders && fs::exists(path, e)) return path;
+                if (allowed(path) && !folders && fs::exists(path, e)) return path;
                 // Not a path, but a part of a name that is on the list.
                 if (word.empty() || found < 0) {
                     message(title, filled(tr("Not found: %s"), {printable(utf8_of(path))}));

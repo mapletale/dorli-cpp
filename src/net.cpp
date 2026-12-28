@@ -146,8 +146,9 @@ std::string Web::get(const std::string& start, const std::atomic<bool>& stop, st
         if (stop) throw Stopped{};
         if (t.too_large) throw NetError(to_translate("the file is too large"));
         if (code != CURLE_OK) {
-            // Busy sites drop a connection now and then.
-            if (std::exchange(again, false) && (code == CURLE_RECV_ERROR || code == CURLE_SEND_ERROR || code == CURLE_GOT_NOTHING)) {
+            // Busy sites drop a connection now and then, some of them while it is still being made.
+            const bool dropped = code == CURLE_RECV_ERROR || code == CURLE_SEND_ERROR || code == CURLE_GOT_NOTHING || code == CURLE_SSL_CONNECT_ERROR;
+            if (dropped && std::exchange(again, false)) {
                 for (int i = 0; i < 10 && !stop; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
                 continue;
             }

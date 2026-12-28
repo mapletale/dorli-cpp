@@ -1,6 +1,8 @@
 #include "json.h"
 
 #include <charconv>
+#include <unordered_map>
+#include <vector>
 
 #include "unicode.h"
 
@@ -19,25 +21,73 @@ int escaped(std::string_view text, std::size_t pos) {
     return r.ec == std::errc() && r.ptr == end && value >= 0 ? value : -1;
 }
 
-// Integers that do not fit into 64 bits would turn into inexact ones.
-struct Exact : nlohmann::json_sax<Json> {
-    bool exact = true;
-    bool null() override { return true; }
-    bool boolean(bool) override { return true; }
-    bool number_integer(number_integer_t) override { return true; }
-    bool number_unsigned(number_unsigned_t) override { return true; }
-    bool number_float(number_float_t, const string_t& s) override {
-        if (s.find_first_of(".eE") == string_t::npos) exact = false;
+// Makes the value in one pass. The parser of the library looks for every new key among all the others, and an object may
+// have a key for each book of a large library.
+struct Builder final : nlohmann::json_sax<Json> {
+    Json value;
+
+    bool null() override { return put(nullptr); }
+    bool boolean(bool b) override { return put(b); }
+    bool number_integer(number_integer_t n) override { return put(n); }
+    bool number_unsigned(number_unsigned_t n) override { return put(n); }
+    // Integers that do not fit into 64 bits would turn into inexact ones.
+    bool number_float(number_float_t n, const string_t& s) override { return s.find_first_of(".eE") != string_t::npos && put(n); }
+    bool string(string_t& s) override { return put(std::move(s)); }
+    bool binary(binary_t&) override { return false; }
+    bool start_object(std::size_t) override { return open(Json::object()); }
+    bool key(string_t& s) override {
+        key_ = std::move(s);
         return true;
     }
-    bool string(string_t&) override { return true; }
-    bool binary(binary_t&) override { return true; }
-    bool start_object(std::size_t) override { return true; }
-    bool key(string_t&) override { return true; }
-    bool end_object() override { return true; }
-    bool start_array(std::size_t) override { return true; }
-    bool end_array() override { return true; }
+    bool end_object() override {
+        drop_repeated(open_.back()->get_ref<Json::object_t&>());
+        open_.pop_back();
+        return true;
+    }
+    bool start_array(std::size_t) override { return open(Json::array()); }
+    bool end_array() override {
+        open_.pop_back();
+        return true;
+    }
     bool parse_error(std::size_t, const std::string&, const nlohmann::detail::exception&) override { return false; }
+
+private:
+    bool put(Json v) {
+        if (open_.empty()) {
+            value = std::move(v);
+        } else if (open_.back()->is_array()) {
+            open_.back()->push_back(std::move(v));
+        } else {
+            append_key(*open_.back(), std::move(key_), std::move(v));
+        }
+        return true;
+    }
+    bool open(Json v) {
+        put(std::move(v));
+        // Nothing is added beside an open value, so the address holds.
+        open_.push_back(open_.empty() ? &value : open_.back()->is_array() ? &open_.back()->back() : &open_.back()->get_ref<Json::object_t&>().back().second);
+        return true;
+    }
+    // Of the values of one key the last one counts, in the place of the first.
+    static void drop_repeated(Json::object_t& object) {
+        std::unordered_map<std::string_view, Json*> places;
+        bool repeated = false;
+        for (auto& [name, v] : object) {
+            const auto [place, fresh] = places.try_emplace(name, &v);
+            if (fresh) continue;
+            *place->second = std::move(v);
+            repeated = true;
+        }
+        if (!repeated) return;
+        Json::object_t once;
+        for (auto& [name, v] : object) {
+            if (places.at(name) == &v) once.Container::emplace_back(name, std::move(v));
+        }
+        object = std::move(once);
+    }
+
+    std::vector<Json*> open_;
+    std::string key_;
 };
 
 }  // namespace
@@ -71,11 +121,13 @@ std::optional<Json> parse_json(std::string_view text) {
         if (static_cast<unsigned char>(text[i]) == 0xF4 && is_stand_in(decode(text, i).value)) return std::nullopt;
         ready += text[i++];
     }
-    Exact check;
-    if (!Json::sax_parse(ready, &check) || !check.exact) return std::nullopt;
-    Json value = Json::parse(ready, nullptr, false);
-    if (value.is_discarded()) return std::nullopt;
-    return value;
+    Builder made;
+    if (!Json::sax_parse(ready, &made)) return std::nullopt;
+    return std::move(made.value);
+}
+
+void append_key(Json& object, std::string key, Json value) {
+    object.get_ref<Json::object_t&>().Container::emplace_back(std::move(key), std::move(value));
 }
 
 std::string dump_json(const Json& value) {

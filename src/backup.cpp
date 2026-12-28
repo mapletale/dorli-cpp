@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <set>
+#include <unordered_set>
 
 #include "dictionaries.h"
 #include "sha256.h"
@@ -101,7 +102,7 @@ std::optional<BackupResult> back_up(Library& library, const Path& file, const Wa
     const Cards& cards = library.cards();
     BackupResult result;
     std::vector<std::pair<std::string, bool>> all;          // the id, is the book removed
-    for (const std::string& id : cards.ids()) all.emplace_back(id, false);
+    for (const std::string& id : with_files ? library.in_order_of_files(cards.ids()) : cards.ids()) all.emplace_back(id, false);
     for (const std::string& id : cards.removed_ids()) all.emplace_back(id, true);
     const Path dictionary_folder = cards.root() / "dictionaries";
     std::vector<std::pair<std::string, std::size_t>> dictionaries;      // names and sizes
@@ -141,13 +142,13 @@ std::optional<BackupResult> back_up(Library& library, const Path& file, const Wa
         Growing zip(disk, unfinished);
         zip.add(library_name, read_file(cards.root() / "library.json"));
         Json files = Json::object();
-        std::set<std::string> used;
+        std::unordered_set<std::string> known, used;
         BookSource source;
         const auto add_books = [&](const Json& card, bool removed) {
             for (const Json& f : card["files"]) {
                 const auto& places = f["locations"];
                 const std::string sha = f["sha256"];
-                if (files.contains(sha)) continue;
+                if (known.contains(sha)) continue;
                 // Of a removed book, only the file that the library itself holds.
                 if (removed && std::none_of(places.begin(), places.end(), [&](const Json& x) { return library.is_own(x["path"]); })) continue;
                 const auto found = source.find(f);
@@ -161,7 +162,8 @@ std::optional<BackupResult> back_up(Library& library, const Path& file, const Wa
                 const std::string member = "files/" + name.folder + "/" + name.numbered(n);
                 zip.add(member + name.end, found->book.data, !is_packed(found->book.name));
                 if (!found->facts.empty() && name.end != ".opf") zip.add(member + ".opf", found->facts);
-                files[sha] = member + name.end;
+                known.insert(sha);
+                append_key(files, sha, member + name.end);
                 ++result.files;
                 if (!removed) done += found->book.data.size();
             }
@@ -285,11 +287,15 @@ void OtherLibrary::open_archive(const Path& file) {
     for (const char* folder : {"library/books/", "library/removed/"}) {
         const std::string begin = folder, end = ".json";
         const bool removed = begin != "library/books/";
+        std::vector<std::pair<std::size_t, std::string>> found;
         for (auto i = members_.lower_bound(begin); i != members_.end() && i->first.starts_with(begin); ++i) {
             if (!i->first.ends_with(end)) continue;
             const std::string id = i->first.substr(begin.size(), i->first.size() - begin.size() - end.size());
-            if (is_id(id)) items_.push_back({id, removed});
+            if (is_id(id)) found.emplace_back(i->second.index, id);
         }
+        // As they lie in the archive: the books of one archive of the user are together there, see back_up().
+        std::sort(found.begin(), found.end());
+        for (auto& [index, id] : found) items_.push_back({std::move(id), removed});
         if (!removed) books_ = items_.size();
     }
     const std::string begin = dictionaries_name;

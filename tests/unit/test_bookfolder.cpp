@@ -90,7 +90,7 @@ TEST_CASE("copies are exact and nothing is replaced") {
         return true;
     });
     CHECK(told.size() == 7);
-    CHECK(made.copied == ids);
+    CHECK(std::set(made.copied.begin(), made.copied.end()) == std::set(ids.begin(), ids.end()));
     CHECK(made.failed.empty());
     CHECK(tree(s.own) == Names{"Ким Анна/book.fb2", "Ким Анна/book (2).fb2", "Ким Анна/book (3).fb2", "Ким Анна/calibre.fb2", "Ким Анна/calibre.opf",
                                "Ким Анна/a.fb2", "Ким Анна/b.fb2", "Лем С/Лем С. - Солярис.txt"});

@@ -276,7 +276,7 @@ CopyResult copy_books(Library& library, const std::vector<std::string>& ids, con
     std::size_t done = 0;
     int in_a_row = 0;
     try {
-        for (const std::string& id : ids) {
+        for (const std::string& id : library.in_order_of_files(ids)) {
             const auto card = library.get(id);
             if (!card) continue;
             const std::string title = card_text(*card, "title");

@@ -88,6 +88,8 @@ public:
     // in its place would hide the trouble and spread the books over two disks.
     bool is_disconnected();
     std::int64_t total_size(const std::vector<std::string>& ids);      // of the books, unpacked
+    // The same books, those of one archive one after another: to open it again for each book of thousands takes hours.
+    std::vector<std::string> in_order_of_files(std::vector<std::string> ids);
 
     // ---------------------------------------------------------- saved searches that work as separate libraries
     struct Virtual {

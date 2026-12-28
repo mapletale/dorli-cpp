@@ -699,3 +699,39 @@ TEST_CASE("names of dictionaries in a backup cannot lead out of their folder") {
     put(file, make_zip(files));
     CHECK(OtherLibrary(file, library).dictionaries() == std::vector<std::string>{"good.sqlite"});
 }
+
+TEST_CASE("books of one archive are read one after another") {
+    Program p;
+    std::vector<std::pair<std::string, std::string>> one, two;
+    for (int n = 0; n < 20; ++n) {
+        one.emplace_back(std::to_string(n) + ".fb2", fb2("Первый " + std::to_string(n)));
+        two.emplace_back(std::to_string(n) + ".fb2", fb2("Второй " + std::to_string(n)));
+    }
+    put(p.books / "one.zip", zipped(one));
+    put(p.books / "two.zip", zipped(two));
+    p.scan();
+    Library library(p.disk, p.data);
+    const auto changes = [&](const std::vector<std::string>& ids) {
+        int n = 0;
+        std::string last;
+        for (const std::string& id : ids) {
+            const std::string now = (*library.get(id))["files"][0]["locations"][0]["path"];
+            n += now != last;
+            last = now;
+        }
+        return n;
+    };
+    const auto ids = library.cards().ids(), sorted = library.in_order_of_files(ids);
+    CHECK(changes(ids) > 5);
+    CHECK(changes(sorted) == 5);        // three files and two archives
+    CHECK(std::set(ids.begin(), ids.end()) == std::set(sorted.begin(), sorted.end()));
+    CHECK(library.in_order_of_files({"unknown"}) == std::vector<std::string>{"unknown"});
+
+    // Another computer gets them in the same order.
+    REQUIRE(back_up(library, p.t.path / "all.zip", {}, true));
+    Library empty(p.disk, p.t.path / "other");
+    const OtherLibrary other(p.t.path / "all.zip", empty);
+    std::vector<std::string> there;
+    for (const auto& item : other.items()) there.push_back(item.id);
+    CHECK(there == sorted);
+}

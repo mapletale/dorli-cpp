@@ -185,7 +185,8 @@ if(DORLI_TESTS)
     tests/unit/test_scan.cpp
     tests/unit/test_screen.cpp
     tests/unit/test_search.cpp
-    tests/unit/test_unicode.cpp)
+    tests/unit/test_unicode.cpp
+    tests/unit/test_walk.cpp)
   target_link_libraries(unit_tests PRIVATE dorli_core Catch2::Catch2WithMain ${DORLI_ZIP})
   target_compile_definitions(unit_tests PRIVATE DORLI_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
   add_test(NAME unit COMMAND unit_tests)
@@ -201,8 +202,10 @@ endif()
 
 if(DORLI_FUZZ)
   target_compile_options(dorli_core PRIVATE -fsanitize=fuzzer-no-link)
-  add_executable(fuzz_books tests/fuzz/fuzz_books.cpp)
-  target_link_libraries(fuzz_books PRIVATE dorli_core)
-  target_compile_options(fuzz_books PRIVATE -fsanitize=fuzzer)
-  target_link_options(fuzz_books PRIVATE -fsanitize=fuzzer)
+  foreach(name fuzz_books fuzz_data)
+    add_executable(${name} tests/fuzz/${name}.cpp)
+    target_link_libraries(${name} PRIVATE dorli_core)
+    target_compile_options(${name} PRIVATE -fsanitize=fuzzer)
+    target_link_options(${name} PRIVATE -fsanitize=fuzzer)
+  endforeach()
 endif()

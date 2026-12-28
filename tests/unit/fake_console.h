@@ -16,6 +16,7 @@ struct FakeConsole : dorli::Console {
     std::function<void(std::size_t left)> look;     // called when the program waits for an event
     bool mouse = false;
     int written = 0;
+    int patience = 0, asked = 0;                    // Esc is pressed when the program has worked for so many calls; 0: never
 
     std::pair<int, int> size() const override { return {w, h}; }
     void write(std::string_view) override { ++written; }
@@ -26,10 +27,15 @@ struct FakeConsole : dorli::Console {
         if (look) look(events.size());
         if (timeout == 0 || timeout == 100) {       // see Ui::wait()
             if (timeout) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            if (patience > 0 && ++asked > patience) {
+                asked = 0;
+                return dorli::Event::key("Esc");
+            }
             if (events.empty() || !events.front().is("Stop")) return std::nullopt;
             events.pop_front();
             return dorli::Event::key("Esc");
         }
+        asked = 0;
         if (events.empty()) return dorli::Event::of(dorli::Event::Type::closed);
         dorli::Event e = events.front();
         events.pop_front();

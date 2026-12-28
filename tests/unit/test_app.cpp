@@ -6,6 +6,7 @@
 #include "drafts.h"
 #include "faulty_disk.h"
 #include "help.h"
+#include "fenced_disk.h"
 #include "program.h"
 #include "zipped.h"
 #include "sha256.h"
@@ -419,9 +420,11 @@ TEST_CASE("random keys do not stop the program or spoil the library", "[random]"
         }
     }
     // The size changes together with the events; a program that has been left is started again.
+    FencedDisk disk(p.t.path);
+    p.console.patience = 3000;
     while (!p.console.events.empty()) {
-        Library library(p.disk, p.data);
-        App app(p.console, p.desktop, p.disk, library, p.settings, any(3) == 0 ? 0 : any(2) ? 8 : 256);
+        Library library(disk, p.data);
+        App app(p.console, p.desktop, disk, library, p.settings, any(3) == 0 ? 0 : any(2) ? 8 : 256);
         app.ui.top_folder = p.t.path;
         p.console.look = [&](std::size_t left) {
             if (left > 0 && p.console.events.front().type == Event::Type::resize) {

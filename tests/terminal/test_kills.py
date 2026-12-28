@@ -19,6 +19,14 @@ TEXTS = ["лиса", "альфа", "b", "c", "l", "n", "f", "y", "2", " ", "漢"
 ROUNDS = int(os.environ.get("DORLI_KILLS", "12"))
 
 
+def fence(data):
+    """The keys may choose any folder of this computer: its books are never offered for deletion."""
+    file = data / "library.json"
+    library = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {"format": 1, "folders": []}
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(json.dumps(dict(library, copy_books=False, keep_originals=True)), encoding="utf-8")
+
+
 def the_library(data):
     """The cards, all of which can be read."""
     out = {}
@@ -44,6 +52,7 @@ def test_killed_in_the_middle_of_anything(window, books, tmp_path, seed):  # noq
     known = set()
     home = {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}      # what the program saves by itself goes there
     for n in range(ROUNDS):
+        fence(data)
         t = window(*([books] if n < 3 or rng.random() < 0.2 else []), rows=rng.choice((24, 40)), cols=rng.choice((80, 150)), env=home)
         if known:                       # it opens: the list, or the offer of the texts that were not saved
             end = time.time() + 20

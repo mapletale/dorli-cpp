@@ -8,6 +8,7 @@
 #include "backup.h"
 #include "dictionaries.h"
 #include "dlbook.h"
+#include "fenced_disk.h"
 #include "program.h"
 #include "sha256.h"
 #include "unicode.h"
@@ -16,36 +17,15 @@
 namespace {
 
 // Every step fails with this probability, like a disk that is full at times.
-struct BadDisk final : Disk {
+struct BadDisk final : FencedDisk {
+    using FencedDisk::FencedDisk;
     std::mt19937* random = nullptr;
     unsigned percent = 0;
 
-    void try_it(const Path& p) {
+protected:
+    void try_it(const Path& p) override {
+        FencedDisk::try_it(p);
         if (percent > 0 && (*random)() % 100 < percent) throw DiskError(std::make_error_code(std::errc::no_space_on_device), p);
-    }
-    void write(const Path& p, std::string_view data, bool durable) override {
-        try_it(p);
-        Disk::write(p, data, durable);
-    }
-    void append(const Path& p, std::string_view data, bool durable) override {
-        try_it(p);
-        Disk::append(p, data, durable);
-    }
-    void replace(const Path& a, const Path& b) override {
-        try_it(b);
-        Disk::replace(a, b);
-    }
-    void remove(const Path& p) override {
-        try_it(p);
-        Disk::remove(p);
-    }
-    void make_dirs(const Path& p) override {
-        try_it(p);
-        Disk::make_dirs(p);
-    }
-    void link(const Path& a, const Path& b) override {
-        try_it(b);
-        Disk::link(a, b);
     }
 };
 
@@ -175,8 +155,9 @@ TEST_CASE("a long walk through the whole program", "[random]") {
             p.console.click(static_cast<int>(any(150)), static_cast<int>(any(45)), any(4) ? 0 : 64 + static_cast<int>(any(2)));
         }
     }
-    BadDisk disk;
+    BadDisk disk(p.t.path);
     disk.random = &random;
+    p.console.patience = 3000;          // a scan of the whole disk of this computer is stopped
     while (!p.console.events.empty()) {
         put(p.settings, Json{{"language", pick(std::vector<std::string>{"en", "ru", "fr"})}, {"online", true}}.dump());
         p.desktop.clipboard = any(2) ? answer() : "из буфера\nвторая строка";

@@ -160,3 +160,13 @@ def test_the_books_move_to_another_computer(dorli, books, tmp_path):
     assert dorli("--find", "missing:yes", data="другая") == ""
     assert sum(c in before for c in copies) >= 1
     assert "Files of books" not in dorli("--import", file, data="другая")
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/full"), reason="there is no such device")
+def test_a_full_disk_is_not_a_success(dorli, books, tmp_path):
+    dorli("--scan", books, status=1)
+    env = {**os.environ, "DORLI_DATA": str(tmp_path / "данные")}
+    with open("/dev/full", "wb") as full:
+        for args in (["--find", ""], ["--help"], ["--version"]):
+            p = subprocess.run([PROGRAM, *args], env=env, stdout=full, stderr=subprocess.PIPE)
+            assert p.returncode == 1 and b"could be written" in p.stderr

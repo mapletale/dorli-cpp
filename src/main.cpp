@@ -53,7 +53,10 @@ int run(const std::vector<std::string>& args) {
 
 int guarded(const std::vector<std::string>& args) {
     try {
-        return run(args);
+        const int result = run(args);
+        if (std::cout.flush()) return result;
+        std::cerr << "dorli: not all of the output could be written\n";
+        return 1;
     } catch (const std::exception& e) {
         std::cerr << "dorli: " << e.what() << "\n";
         return 1;

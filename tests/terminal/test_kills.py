@@ -54,7 +54,7 @@ def test_killed_in_the_middle_of_anything(window, books, tmp_path, seed):  # noq
         while time.time() < end and t.alive():
             try:
                 t.send(rng.choice(KEYS) if rng.random() < 0.7 else rng.choice(TEXTS))
-            except OSError:
+            except (OSError, EOFError):
                 break                   # it was closed from the menu
             time.sleep(rng.choice((0, 0.01, 0.05, 0.2)))
         if t.alive():

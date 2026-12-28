@@ -62,7 +62,7 @@ bool Draft::flush() {
         }
         write_atomic(disk_, file_, dump_json({{"format", 1}, {"place", place_}, {"time", utc_now()}, {"text", text_}}));
     } catch (const DiskError& e) {
-        problem_ = e.what();
+        problem_ = e.code().message();      // a long path would leave no room for it
         return false;
     }
     due_.reset();

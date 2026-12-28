@@ -76,6 +76,10 @@ jobs:
           mkdir -p build/found
           build/fuzz_books -max_total_time=90 -timeout=20 -rss_limit_mb=3000 -max_len=20000 \
             -artifact_prefix=build/crash- build/found build/seeds
+          python tests/fuzz/data_seeds.py build/data-seeds
+          mkdir -p build/data-found
+          build/fuzz_data -max_total_time=60 -timeout=20 -rss_limit_mb=3000 -max_len=8000 \
+            -artifact_prefix=build/crash-data- build/data-found build/data-seeds
       - uses: actions/upload-artifact@v4
         if: failure() && matrix.sanitize
         with:

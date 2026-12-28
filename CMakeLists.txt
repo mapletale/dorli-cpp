@@ -5,7 +5,7 @@ if(DORLI_TESTS)
   list(APPEND VCPKG_MANIFEST_FEATURES "tests")
 endif()
 
-project(dorli-cpp VERSION 0.3.0 LANGUAGES C CXX)
+project(dorli-cpp VERSION 0.3.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,7 +17,7 @@ if(MSVC AND VCPKG_TARGET_TRIPLET MATCHES "-static$")
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-option(DORLI_FUZZ "Build the fuzzer of the book formats; needs Clang" OFF)
+option(DORLI_FUZZ "Build the fuzzers; needs Clang" OFF)
 option(DORLI_WERROR "Treat warnings as errors" OFF)
 option(DORLI_RELEASE "A program to give away: without -dev in its version, and it needs only the system" OFF)
 

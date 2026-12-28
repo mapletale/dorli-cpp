@@ -175,7 +175,8 @@ pip install -r tests/terminal/requirements.txt
 DORLI=build/dorli python -m pytest tests/terminal           # the program in a real terminal
 ```
 
-Python is needed only for the tests. One of the unit tests presses random keys; `DORLI_SEEDS=2000` makes it longer. For the checks of memory add `-DDORLI_SANITIZE=address,undefined`.
+Python is needed only for the tests. One of the unit tests walks through the whole program with random keys, a disk that fails and sites that
+answer anything; `DORLI_SEEDS=2000` makes it longer. Another one, in the terminal, kills the program in the middle of anything; `DORLI_KILLS=500` makes it longer. For the checks of memory add `-DDORLI_SANITIZE=address,undefined`.
 
 Notes point at characters of a book, so the text of a book has to be the same as in Dornix Library, to the character.
 The comparison reads the same books with both programs and shows every difference. It makes random books itself or
@@ -190,12 +191,14 @@ python tests/compare/library.py --reference ../dornix-library --dump build/libra
 python tests/compare/notes.py --reference ../dornix-library --dump build/notes_dump --count 5000
 ```
 
-The fuzzer looks for files that make the readers crash or hang. It needs Clang:
+The fuzzers look for books, and for dictionaries, cards, backups, answers of sites and keys, that make the program crash or
+hang. They need Clang:
 
 ```sh
 cmake -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DDORLI_FUZZ=ON -DDORLI_SANITIZE=address,undefined
 cmake --build build-fuzz
 python tests/fuzz/seeds.py seeds && mkdir -p found && build-fuzz/fuzz_books -max_total_time=300 found seeds
+python tests/fuzz/data_seeds.py data-seeds && mkdir -p data-found && build-fuzz/fuzz_data -max_total_time=300 data-found data-seeds
 ```
 
 A release is made by a tag with the version of `CMakeLists.txt`, such as `v0.1.0`, and its text is in `docs/releases`. The
